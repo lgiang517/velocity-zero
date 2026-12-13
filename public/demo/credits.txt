@@ -1,0 +1,15 @@
+VELOCITY ZERO  /  追逐地平线
+
+片中公路、车辆、驾驶舱和天气均由游戏引擎渲染。预告使用编排机位、车辆走位、慢镜头和后期调色，隐藏了驾驶界面。赛道取材自多处风景，路线与里程经过游戏化设计。
+
+预告配乐《尾流 / Slipstream》为本片原创。引擎声取自 PritzProductions 的 Ferrari 360 Spider 实录，经剪辑、变速与混音，CC0。
+https://freesound.org/people/PritzProductions/sounds/241083/
+车型模型经轮组、材质、车牌及格式调整。以下两件原作均采用 CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Aston Martin DB12 · MattDoesBlender
+https://sketchfab.com/3d-models/aston-martin-db12-732d49c6c79e4d538bd93daf0fc773d3
+Ferrari GTC4Lusso · amogusstrikesback2
+https://sketchfab.com/3d-models/ferrari-gtc4lusso-89c6c9438c804542b05f4c55ca6f9e95
+环境贴图 · Poly Haven · CC0
+https://polyhaven.com/license
+海岸岩体由 Aholo Lux3D G1 生成，经 Blender 修整。本片为独立游戏演示，未获汽车品牌或素材作者赞助、代言。

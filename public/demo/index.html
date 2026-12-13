@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Velocity Zero · 追逐地平线</title>
+<meta name="description" content="30 秒穿越跨海大桥、疾风隧道和独库四连弯。看完预告，直接在浏览器里跑一圈。">
+<meta property="og:title" content="Velocity Zero · 追逐地平线">
+<meta property="og:description" content="我把港珠澳大桥和独库公路接成了一条赛道。看完 30 秒预告，直接开跑。">
+<meta property="og:image" content="https://lgiang517.github.io/velocity-zero/demo/Cover-16x9.jpg">
+<meta property="og:type" content="website">
+<style>
+*{box-sizing:border-box}body{font:600 16px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#fff9ed;background:#05090c;margin:0;overflow:hidden;height:100vh;height:100dvh}button,a{color:inherit;text-decoration:none;border:0;font:inherit;cursor:pointer;background:none;outline-offset:5px}button:focus-visible,a:focus-visible{outline:2px solid #fff}
+main{position:relative;isolation:isolate;height:100%;display:grid;place-items:center;background:#040709;overflow:hidden}main::before{position:absolute;content:"";inset:-60px;z-index:-2;background:var(--poster) center/cover;filter:blur(44px) brightness(.38)}
+#art,#screen{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:-1}#screen{display:none;background:#020306}#art{transition:filter .2s}
+#menu{position:absolute;inset:0;background:linear-gradient(0deg,#030609fa 0%,#0306087d 11%,transparent 27%);display:flex;align-items:flex-end;justify-content:center;gap:16px;padding:0 4vw max(5dvh,env(safe-area-inset-bottom),18px)}
+.action{display:flex;align-items:center;justify-content:center;gap:15px;min-height:56px;padding:0 30px;transform:skew(-11deg);transition:filter .18s;font-weight:800;letter-spacing:.03em}.action>*{transform:skew(11deg)}.action:hover{filter:brightness(1.15)}.action:active{transform:skew(-11deg) translateY(2px)}#watch{background:#ff5c22;color:#090d11}#watch svg{width:19px}#watch small{font:bold 13px ui-monospace,monospace;opacity:.77}#drive{border:1px solid #fffbeb9e;background:#070b0f80;backdrop-filter:blur(14px)}#drive svg{width:17px}
+header{position:absolute;top:max(3.2dvh,16px,env(safe-area-inset-top));left:3%;right:3%;display:flex;align-items:center;justify-content:space-between;z-index:5;transition:opacity .3s}nav,header>a,#leave{display:flex;align-items:center;gap:4px;line-height:1;padding:5px;background:#071219ad;border-radius:7px;backdrop-filter:blur(12px);font-size:13px}nav button,#leave{font-weight:650;letter-spacing:.02em;padding:10px 15px;border-radius:4px}nav button[aria-pressed=true]{background:#fffcf0;color:#101419}header>a,#leave{padding:12px 14px}#leave,.playing header>a,.playing #art,.playing #menu{display:none}.playing #leave{display:block}.playing #screen{display:block}.playing.quiet header{opacity:0;pointer-events:none}.playing.quiet header:focus-within{opacity:1;pointer-events:auto}
+@media(max-width:620px),(max-height:510px){#menu{gap:10px}.action{gap:8px;min-height:46px;font-size:14px;padding:0 17px}#watch small{font-size:11px}.action svg{width:14px!important}header{left:4%;right:4%}nav,header>a,#leave{font-size:12px}nav button{padding:8px 12px}#leave,header>a{padding:10px 12px}}
+@media(max-width:350px){#watch small{display:none}}@media(orientation:portrait){#menu{padding-bottom:max(10dvh,30px)}}@media(min-aspect-ratio:17/10){#menu{padding-bottom:3dvh}.action{min-height:clamp(42px,5.8dvh,62px)}}@media(max-height:420px){header{top:10px;left:2%;right:2%}.action{min-height:37px}#menu{padding-bottom:9px}}
+</style></head>
+<body><main id="stage"><img id="art" alt="Velocity Zero 追逐地平线"><video id="screen" playsinline controls preload="none" aria-label="Velocity Zero 游戏预告"></video>
+<header><a href="credits.txt" target="_blank" rel="noopener">影片署名 ↗</a><button id="leave">‹ 返回封面</button><nav aria-label="影片画幅"><button data-ratio="16x9">横屏</button><button data-ratio="9x16">竖屏</button></nav></header>
+<div id="menu"><button class="action" id="watch"><svg fill="currentColor" viewBox="0 0 20 20"><path d="M3 1L19 10 3 19Z"/></svg><span>播放预告</span><small>00:30</small></button><a class="action" id="drive" href="../"><span>开始驾驶</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 17L17 3M4 3H17V16"/></svg></a></div></main>
+<script>
+const el=s=>document.getElementById(s),stage=el('stage'),video=el('screen'),poster=el('art'),watch=el('watch'),leave=el('leave'),buttons=[...document.querySelectorAll('nav button')];
+let ratio,timer;
+function select(next){
+ if(ratio===next)return;
+ const keepPlaying=!video.paused,position=video.currentTime||0;
+ ratio=next;buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ratio===next)));
+ poster.src='Cover-'+next+'.jpg';stage.style.setProperty('--poster','url("'+poster.src+'")');
+ video.poster=poster.src;video.src='Velocity-Zero-'+next+'.mp4';if(position>0)video.currentTime=position;if(keepPlaying)video.play().catch(home);
+}
+function show(){stage.classList.remove('quiet');clearTimeout(timer);if(!video.paused)timer=setTimeout(()=>stage.classList.add('quiet'),1900)}
+function home(){video.pause();video.currentTime=0;stage.classList.remove('playing','quiet');watch.focus({preventScroll:true})}
+function play(){stage.classList.add('playing');video.focus();video.play().catch(()=>show())}
+watch.onclick=play;leave.onclick=home;video.onended=home;video.onplaying=video.onpause=show;stage.onpointermove=stage.onpointerdown=show;
+for(const b of buttons)b.onclick=()=>{select(b.dataset.ratio);if(stage.classList.contains('playing'))video.focus()};
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.fullscreenElement)home();if(e.key===' '&&e.target===document.body){e.preventDefault();if(video.paused)play();else video.pause()}});
+select(innerHeight>innerWidth?'9x16':'16x9');
+</script></body></html>
