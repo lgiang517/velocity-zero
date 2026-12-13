@@ -4,9 +4,26 @@ import {refineVehicleMaterial,setVehicleWetness} from './vehicle-materials.js';
 
 const templates=new Map(),pending=new Map();
 export const IMPORTED_MODELS={db12:'aston-db12.glb?v=6698b21981e9',gtc4lusso:'ferrari-gtc4lusso.glb?v=fb574b02e7ce',f812:'ferrari-812-competizione.glb?v=717fe4b47a88'};
+export const carModelReady=id=>templates.has(id);
+
+// Some mobile networks return a transient 5xx for the versioned URL.
+// Retry the same public asset once without its query, sharing both attempts.
+export async function loadModelFile(url,load){
+ try{return await load(url);}
+ catch(error){
+  const status=error.response?.status;
+  if(!(status>=500||status===408||error instanceof TypeError))throw error;
+  await new Promise(resolve=>setTimeout(resolve,450));
+  return load(url.split('?')[0]);
+ }
+}
 export async function loadImportedCar(id){
  if(!IMPORTED_MODELS[id]||templates.has(id))return;
- if(!pending.has(id))pending.set(id,new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'models/'+IMPORTED_MODELS[id]).then(gltf=>{templates.set(id,gltf.scene);}).finally(()=>pending.delete(id)));
+ if(!pending.has(id)){
+  const url=import.meta.env.BASE_URL+'models/'+IMPORTED_MODELS[id];
+  pending.set(id,loadModelFile(url,path=>new GLTFLoader().loadAsync(path))
+   .then(gltf=>{templates.set(id,gltf.scene);}).finally(()=>pending.delete(id)));
+ }
  await pending.get(id);
 }
 

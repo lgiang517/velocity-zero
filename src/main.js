@@ -14,7 +14,7 @@ import {raceRoute,betterRun,loadPassRecord,racePosition,crossingTime} from './ra
 import * as THREE from 'three';
 import {CoastTrack} from './track.js';
 import {VehiclePhysics,DriverAI,CARS,MODES,clamp} from './physics.js';
-import {createCar,loadCarModels,loadCarModel} from './car.js';
+import {createCar,loadCarModels,loadCarModel,raceCarConfig} from './car.js';
 import {DrivingInput} from './driving-input.js';
 import {observeViewport} from './viewport.js';
 import {InputState,bindTouchButtons,bindOrbitPointer,bindTouchAction} from './touch-input.js';
@@ -34,7 +34,8 @@ function drivingActive(){return state==='race'||state==='countdown';}
 function resetPlayer(){if(state!=='race')return;challenge.invalidate();clearDrivingControls();previousPose=null;player.steer=0;player.d=-2.6;player.yaw=0;player.v=0;player.r=0;player.u=Math.min(player.u,12);raceTime+=3;notice(t('BACK ON THE ROAD  +3 SEC'));world.initializedCamera=false;}
 let storage={};try{storage=JSON.parse(localStorage.getItem('velocity-zero-settings')||'{}');}catch{}
 const paintSelections=restorePaintSelections(storage);
-function saveSettings(){try{localStorage.setItem('velocity-zero-settings',JSON.stringify({car:config.id,paint,paints:paintSelections,camera:cameraMode,cameraVersion:2,weather:$('weather').value,assists:$('assists').value,guidance:$('guidance').value,quality:$('quality').value,volume:$('volume').value,music:$('music').value,musicTrack:audio.musicTrack}));}catch{}}
+let preferredCar=CARS.find(c=>c.id===storage.car)||CARS[0];
+function saveSettings(){try{localStorage.setItem('velocity-zero-settings',JSON.stringify({car:preferredCar.id,paint:paintSelections[preferredCar.id],paints:paintSelections,camera:cameraMode,cameraVersion:2,weather:$('weather').value,assists:$('assists').value,guidance:$('guidance').value,quality:$('quality').value,volume:$('volume').value,music:$('music').value,musicTrack:audio.musicTrack}));}catch{}}
 let loadingCar=null,carLoadSequence=0,garageMessage='';
 function cameraLabel(){return cameraMode===0?'ORBIT CAM':car?.cameraKind==='bonnet'?'BONNET CAM':'DRIVER CAM';}
 function refreshCameraLabels(){
@@ -42,7 +43,13 @@ function refreshCameraLabels(){
  $('camera').querySelector('option[value="1"]').textContent=t(car?.cameraKind==='bonnet'?'Exterior model · bonnet view':'Driver · inside the cockpit');
 }
 function setCamera(mode){cancelOrbit();cameraMode=Number(mode)===1?1:0;$('camera').value=String(cameraMode);document.body.classList.toggle('driver-view',cameraMode===1);refreshCameraLabels();for(const id of ['touch-zoom-in','touch-zoom-out'])if($(id))$(id).disabled=cameraMode===1;$('touch-camera')?.setAttribute('aria-pressed',String(cameraMode===1));world.initializedCamera=false;saveSettings();}
-function fail(error){console.error(error);show('loading',false);show('error',true);$('error-message').textContent='The road could not be loaded. Please use a recent browser with hardware acceleration enabled. '+error.message;}
+function fail(error){
+ console.error(error);show('loading',false);show('error',true);
+ const message=/WebGL/i.test(error.message)
+  ?'WebGL 2 is unavailable. Open the game in a browser with hardware acceleration enabled.'
+  :'Game assets could not load. Check your connection or switch networks, then reload.';
+ $('error-message').textContent=t(message);
+}
 function selectPanel(name){document.querySelectorAll('.menu-panel').forEach(p=>p.classList.add('hidden'));$(name+'-panel').classList.remove('hidden');document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.panel===name));}
 function attachVehicle(mesh){world.scene.add(mesh.root);world.prepareShadows(mesh.root);mesh.grounding=createVehicleGrounding(mesh,track);world.scene.add(mesh.grounding.root);const dispose=mesh.dispose;mesh.dispose=()=>{mesh.grounding.dispose();dispose();};}
 function rebuildCar(){
@@ -59,7 +66,7 @@ async function selectCar(next){
   if(sequence!==carLoadSequence||state!=='menu')return;
   const previous=config,previousPaint=paint;config=next;paint=paintSelections[next.id];
   try{rebuildCar();}catch(error){config=previous;paint=previousPaint;throw error;}
-  garageMessage='';saveSettings();
+  preferredCar=config;garageMessage='';saveSettings();
  }catch(error){if(sequence===carLoadSequence){garageMessage=t('Vehicle could not load. Your current car is retained. Select it again to retry.');console.warn('Vehicle selection failed',error);}}
  finally{if(sequence===carLoadSequence){loadingCar=null;refreshGarage();}}
 }
@@ -95,7 +102,7 @@ function refreshModes(){
 }
 function notice(text){$('reward').textContent=t(text);$('reward').style.opacity='1';noticeTime=2.4;}
 function clearOpponents(){for(const o of[...opponents,...traffic]){world.scene.remove(o.mesh.root);o.mesh.dispose();}opponents=[];traffic=[];}
-function addOpponent(s,d,index,patrol=false){const cfg=CARS[patrol?0:1],p=new VehiclePhysics(cfg);p.reset(s,d);const mesh=createCar(cfg,patrol?'#202d37':paintOptions(cfg.id)[index%paintOptions(cfg.id).length].color,true);attachVehicle(mesh);if(patrol){const light=new THREE.Mesh(new THREE.BoxGeometry(.85,.1,.25),new THREE.MeshStandardMaterial({color:'#438bff',emissive:'#235dff',emissiveIntensity:3}));light.position.set(0,1.57,-.2);mesh.root.add(light);mesh.siren=light;}opponents.push({p,mesh,ai:new DriverAI(p,patrol?'aggressor':['precision','risk','drifter'][index%3],index+1),finished:false});}
+function addOpponent(s,d,index,patrol=false){const cfg=raceCarConfig(CARS[patrol?0:1],config),p=new VehiclePhysics(cfg);p.reset(s,d);const mesh=createCar(cfg,patrol?'#202d37':paintOptions(cfg.id)[index%paintOptions(cfg.id).length].color,true);attachVehicle(mesh);if(patrol){const light=new THREE.Mesh(new THREE.BoxGeometry(.85,.1,.25),new THREE.MeshStandardMaterial({color:'#438bff',emissive:'#235dff',emissiveIntensity:3}));light.position.set(0,1.57,-.2);mesh.root.add(light);mesh.siren=light;}opponents.push({p,mesh,ai:new DriverAI(p,patrol?'aggressor':['precision','risk','drifter'][index%3],index+1),finished:false});}
 function startRace(){
   if(loadingCar)return;
   if(state!=='menu'&&state!=='finished'&&state!=='paused')return;
@@ -119,7 +126,8 @@ function startRace(){
   $('place').parentElement.hidden=!raceMode.rivals&&raceMode.id!=='duku';
   player.reset(startS,-2.6);raceTime=0;countdown=3.7;lastCount=4;score=0;nearMisses=0;bust=0;collisionCooldown=0;noticeTime=0;accumulator=0;
   for(let i=0;i<raceMode.rivals;i++)addOpponent(startS+(raceMode.id==='pursuit'?-35-i*24:8+i*10),i%2?-2.7:2.7,i,raceMode.id==='pursuit');
-  for(let i=0;i<raceMode.traffic;i++){const p=new VehiclePhysics(CARS[1]);p.reset(startS+100+i*(track.length-150)/raceMode.traffic,i%2?-5.6:5.6);p.u=18+(i%4)*3;const mesh=createCar(CARS[1],paintOptions(CARS[1].id)[i%paintOptions(CARS[1].id).length].color,true);attachVehicle(mesh);const ai=new DriverAI(p,'precision',i+31);ai.lane=p.d;traffic.push({p,mesh,ai,cruiseSpeed:p.u,passed:false});}
+  const trafficCar=raceCarConfig(CARS[1],config),colors=paintOptions(trafficCar.id);
+  for(let i=0;i<raceMode.traffic;i++){const p=new VehiclePhysics(trafficCar);p.reset(startS+100+i*(track.length-150)/raceMode.traffic,i%2?-5.6:5.6);p.u=18+(i%4)*3;const mesh=createCar(trafficCar,colors[i%colors.length].color,true);attachVehicle(mesh);const ai=new DriverAI(p,'precision',i+31);ai.lane=p.d;traffic.push({p,mesh,ai,cruiseSpeed:p.u,passed:false});}
   if(raceMode.id==='midnight')world.weather='night';else world.weather=$('weather').value;
   state='countdown';document.body.classList.add('racing');show('menu',false);show('results',false);show('pause-screen',false);show('hud',true);
   $('hud-mode').textContent=raceMode.id==='sprint'?t('COASTAL SPRINT'):t(raceMode.name);refreshCameraLabels();$('countdown').textContent='';world.initializedCamera=false;
@@ -287,7 +295,9 @@ async function init(){
   try{
     initLanguage();await loadEnvironmentAssets();track=new CoastTrack();bends=buildPaceBends(track);world=new GameWorld($('world'),track);
     markers=createCourseMarkers();world.scene.add(markers.mesh);
-    config=CARS.find(c=>c.id===storage.car)||CARS[0];await loadCarModels();try{await loadCarModel(config);}catch(error){console.warn('Saved vehicle unavailable; returning to DB12',error);config=CARS[0];garageMessage=t('Vehicle could not load. Your current car is retained. Select it again to retry.');}paint=paintSelections[config.id];rebuildCar();refreshGarage();refreshModes();bindUI();
+    config=await loadCarModels(preferredCar);
+    if(config!==preferredCar)garageMessage=t('Your saved car is temporarily unavailable. Select it again to retry.');
+    paint=paintSelections[config.id];rebuildCar();refreshGarage();refreshModes();bindUI();
     for(const id of['weather','assists','quality','volume','music','guidance'])if(storage[id]!==undefined)$(id).value=storage[id];
     $('music-track').value=audio.setMusicTrack(storage.musicTrack);
     setCamera(storage.cameraVersion===2?storage.camera:storage.camera===2?1:0);world.weather=$('weather').value;$('weather').onchange();assist=$('assists').value==='on';world.setQuality($('quality').value);audio.volume=$('volume').value/100;audio.musicVolume=$('music').value/100;
