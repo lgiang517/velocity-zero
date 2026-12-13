@@ -28,8 +28,8 @@ export function createOceanGeometry(segments=160){
 }
 
 const waves=`
-float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+// The sky texture's second channel is 32 periods of filtered value noise.
+float noise(vec2 p){return texture2D(cloudDensity,p/32.).g;}
 float seabed(vec2 p){
  vec2 uv=(p-coastBounds.xy)/coastBounds.zw;
  if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return -32.;
@@ -42,7 +42,8 @@ float swell(vec2 p){
        +sin(dot(p,vec2(-.043,.092))-time*1.24+.7)*.11
        +sin(dot(p,vec2(.16,.11))-time*1.61+1.8)*.055;
 }`;
-const declarations=`uniform float time,wet,night,daylight;uniform vec3 sunDir;
+const declarations=`uniform float time,wet,night,daylight,airDensity;uniform vec3 sunDir,horizon;
+uniform sampler2D cloudDensity;
 uniform sampler2D coastHeight;uniform vec4 coastBounds;uniform vec2 coastSize,oceanCenter;
 varying vec3 vWaterP;`;
 
@@ -72,6 +73,11 @@ export function buildCoastalOcean(world){
    vec2 drift=vec2(time*.36,-time*.16);
    vec2 rip=p*vec2(.48,.82)+drift;
    float footprint=max(length(dFdx(p)),length(dFdy(p)));
+   // Unresolved capillaries scatter a broad glint. The resolved
+   // wind field still breaks up long waves at low viewing angles.
+   float swell=1.-smoothstep(5.,25.,footprint);
+   vec2 gust=vec2(noise(p*.096+drift*.24),noise(p*.14-drift*.36+11.))-.5;
+   slope=(slope+gust*.084)*swell;
    float medium=1.-smoothstep(1.,5.,footprint);
    float fine=1.-smoothstep(.15,1.2,footprint);
    float h0=noise(rip)*.10+noise(rip*3.1-drift*1.7)*.024*fine;
@@ -83,17 +89,19 @@ export function buildCoastalOcean(world){
    vec3 reflected=reflect(-view,n);
    float fresnel=.0204+.9796*pow(1.-max(dot(view,n),0.),5.);
    // Beer-Lambert style depth colour: turquoise near shore, blue-green offshore.
-   vec3 deep=vec3(.009,.068,.093),shallow=vec3(.052,.24,.225);
+   vec3 deep=vec3(.006,.062,.115),shallow=vec3(.031,.28,.247);
    vec3 water=mix(deep,shallow,exp(-depth*.26));
-   water*=.91+noise(p*.025)*.18;
-   vec3 horizon=mix(vec3(.58,.40,.25),vec3(.38,.56,.68),daylight);
-   vec3 zenith=mix(vec3(.065,.17,.28),vec3(.045,.20,.39),daylight);
-   vec3 reflection=mix(horizon,zenith,pow(clamp(reflected.y,0.,1.),.43));
-   vec2 cloudP=reflected.xz/max(.12,reflected.y+.12);
-   float cloud=noise(cloudP*1.45+vec2(time*.0018,0.))*.7+noise(cloudP*3.2)*.3;
-   reflection=mix(reflection,mix(vec3(.64,.55,.43),vec3(.72,.80,.83),daylight),smoothstep(.52,.76,cloud)*.6);
-   reflection=mix(reflection,vec3(.21,.28,.32),wet*.65);
-   vec3 color=mix(water,reflection,fresnel);
+   water*=.84+noise(p*.025)*.28;
+   water=mix(water,water*.14+vec3(.002,.006,.014),night);
+   float mist=smoothstep(.0007,.0036,airDensity);
+   vec3 zenith=mix(vec3(.016,.144,.33),vec3(.022,.137,.37),daylight);
+   zenith=mix(zenith,vec3(.002,.006,.024),night);
+   vec3 reflection=mix(horizon,zenith,1.-exp(-max(reflected.y,0.)*mix(8.2,3.1,daylight)));
+   vec2 cloudP=reflected.xz/max(.065,reflected.y+.055);
+   float cloud=texture2D(cloudDensity,cloudP*.16+vec2(time*.00011,0.)).r;
+   reflection=mix(reflection,horizon,smoothstep(.49,.65,cloud)*.6);
+   float chop=(.075+.21*swell)*smoothstep(.0,.12,1.-view.y);
+   vec3 color=mix(water,reflection,fresnel*(1.-chop));
    // A broad specular lobe remains stable at distance; close ripples break up glints.
    vec3 halfVector=normalize(normalize(sunDir)+view);
    float NoH=max(dot(n,halfVector),0.);
@@ -101,8 +109,9 @@ export function buildCoastalOcean(world){
    float a2=alpha*alpha,denom=NoH*NoH*(a2-1.)+1.;
    float distribution=a2/(3.14159*denom*denom);
    float sunF=.02+.98*pow(1.-max(dot(view,halfVector),0.),5.);
-   vec3 sunColor=mix(vec3(1.,.64,.29),vec3(1.,.91,.73),daylight);
-   color+=sunColor*min(3.,distribution*sunF*.24)*(1.-wet*.85);
+   vec3 sunColor=mix(vec3(1.,.51,.18),vec3(1.,.91,.73),daylight);
+   sunColor=mix(sunColor,vec3(.042,.079,.135),night);
+   color+=sunColor*min(3.,distribution*sunF*.24)*(1.-max(wet,mist));
    // The foam is constrained by actual seabed depth, not arbitrary white stripes.
    float breakup=noise(p*.6+vec2(-time*.22,time*.14));
    float surge=.65+.35*sin(time*1.35+noise(p*.08)*4.);
@@ -110,14 +119,13 @@ export function buildCoastalOcean(world){
    float shoreFoam=shoreBand*smoothstep(.31,.73,breakup+sin(depth*4.-time*1.9)*.15);
    float breaker=(1.-smoothstep(1.1,3.4,depth))*smoothstep(.78,.98,sin(depth*3.-time*1.5+noise(p*.12)*2.))*smoothstep(.44,.7,breakup)*.28;
    float whitecaps=smoothstep(.78,.93,noise(p*.11+time*.04))*smoothstep(.6,.91,cos(a)*.55+cos(b)*.45)*wet*.16;
-   color=mix(color,vec3(.62,.72,.70),clamp(shoreFoam*.65+breaker+whitecaps,0.,.78));
-   color=mix(color,color*.10+vec3(.003,.010,.018),night);
-   float haze=1.-exp(-distanceToEye*.00021);
-   vec3 hazeColor=mix(mix(vec3(.53,.47,.37),vec3(.50,.62,.67),daylight),vec3(.30,.37,.40),wet*.7);
-   hazeColor=mix(hazeColor,vec3(.024,.045,.065),night);
-   gl_FragColor=vec4(mix(color,hazeColor,haze),1.);
+   color=mix(color,vec3(.62,.72,.70)*(1.-.89*night),clamp(shoreFoam*.65+breaker+whitecaps,0.,.78));
+   float opticalDepth=distanceToEye*airDensity;
+   gl_FragColor=vec4(mix(color,horizon,1.-exp(-opticalDepth*opticalDepth)),1.);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
   }`});
- const sea=new THREE.Mesh(createOceanGeometry(),mat);sea.name='Coastal ocean';sea.frustumCulled=false;
+ const sea=new THREE.Mesh(createOceanGeometry(),mat);sea.name='Coastal ocean';sea.frustumCulled=false;sea.renderOrder=90;
  sea.onBeforeRender=()=>uniforms.oceanCenter.value.set(Math.floor(world.camera.position.x/16)*16,Math.floor(world.camera.position.z/16)*16);
  world.ocean=sea;world.oceanStats={triangles:sea.geometry.index.count/3,heightTextureBytes:field.texture.image.data.byteLength};world.scene.add(sea);
 }

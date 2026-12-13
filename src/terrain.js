@@ -38,7 +38,7 @@ export function terrainMaterial({distant=false,weather={}}={}){
                       texture2D(uRockColor,mountainUv.xz).rgb*mountainBlend.y+
                       texture2D(uRockColor,mountainUv.xy).rgb*mountainBlend.z;
     float mineralLuma=dot(mineralPhoto,vec3(.299,.587,.114));
-    float mountainDetail=1.-smoothstep(600.,2600.,distance(cameraPosition,p));
+    float mountainDetail=1.-smoothstep(950.,3150.,distance(cameraPosition,p));
     float mineralContrast=clamp((mineralLuma-.24)*2.1,-.42,.52);
     diffuseColor.rgb*=1.+mineralContrast*mix(.10,.90,mountainDetail);`);
    // Reuse the already sampled scan as metre-scale mineral relief. Screen
@@ -52,6 +52,8 @@ export function terrainMaterial({distant=false,weather={}}={}){
     vec3 ridgeGradient=sign(ridgeDet)*(dFdx(reliefHeight)*ridgeR1+dFdy(reliefHeight)*ridgeR2);
     normal=normalize(max(abs(ridgeDet),.000001)*normal-ridgeGradient);
    `);
+   shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+    reflectedLight.directSpecular*=smoothstep(.04,.27,dot(normal,normalize(vViewPosition)))*.45;`);
    // Match the existing sky's clear/sunset/rain/night palette. Height thins
    // clear-air haze around summits; dense weather still uses the game's fog.
    // This replaces the normal fog blend, with no extra pass or texture read.
@@ -61,7 +63,9 @@ export function terrainMaterial({distant=false,weather={}}={}){
      float mountainDistance=distance(vTerrainP,cameraPosition);
      #ifdef FOG_EXP2
       float clearAir=1.-smoothstep(.0007,.0015,fogDensity);
-      float summitAir=mix(1.,.70,clearAir*smoothstep(70.,600.,vTerrainP.y));
+      // A shallower optical path above the marine layer keeps folds
+      // lit on the near range while the next two ridges recede into haze.
+      float summitAir=mix(1.,.82-.28*smoothstep(25.,430.,vTerrainP.y),clearAir);
       float mountainFog=1.-exp(-pow(fogDensity*mountainDistance*summitAir,2.));
      #else
       float clearAir=0.;float mountainFog=smoothstep(fogNear,fogFar,mountainDistance);
@@ -72,7 +76,9 @@ export function terrainMaterial({distant=false,weather={}}={}){
      mountainAir+=vec3(.46,.22,.08)*pow(max(dot(mountainRay,uMountainSun),0.),5.)*(1.-uMountainDaylight*.7)*(1.-uMountainWet);
      mountainAir=mix(mountainAir,vec3(.30,.38,.42)+mountainAir*.15,uMountainWet*.70);
      mountainAir=mix(mountainAir,vec3(.009,.020,.044)+mountainAir*.035,uMountainNight);
+     float aboveSea=smoothstep(.005,.19,mountainRay.y);
      mountainAir=mix(fogColor,mountainAir,clearAir*.75);
+     mountainAir*=mix(vec3(1.),vec3(.72,.85,.98),clearAir*aboveSea*(1.-uMountainNight));
      gl_FragColor.rgb=mix(gl_FragColor.rgb,mountainAir,mountainFog);
     #endif
    `);
@@ -83,27 +89,33 @@ export function terrainMaterial({distant=false,weather={}}={}){
    float broad=tfbm(p.xz*.012),mottle=tnoise(p.xz*.15);
    float terrainDetail=1.-smoothstep(100.,260.,distance(cameraPosition,p));
    float strata=tnoise(vec2(p.x*.026+p.z*.018,p.y*.16+broad*1.3));
+   // Broken patches of soil and meadow at several scales survive the
+   // mipmapped grass in the middle distance. Avoid a repeating square grid.
+   float field=tfbm(vec2(p.x*.058-p.z*.043,p.z*.06+p.y*.084)+broad*2.);
+   float scrub=smoothstep(.39,.65,field+.15*(mottle-.5));
+   float shale=smoothstep(.47,.72,strata*.38+field*.62);
    vec3 grassPhoto=texture2D(uGrassColor,p.xz*.5).rgb;
    vec3 grass=grassPhoto*mix(vec3(.41,.63,.36),vec3(.69,.77,.47),smoothstep(.25,.73,broad));
-   grass*=.83+mottle*.22;
+   grass*=mix(vec3(.56,.73,.69),vec3(1.04,.97,.75),scrub)*(.75+mottle*.47);
    vec3 blend=pow(abs(terrainN),vec3(4.));blend/=blend.x+blend.y+blend.z;
    // Six metre coverage is a visual calibration for this scene, not a claim
    // about the scan's measured dimensions. All projections share this scale.
-   vec3 rockP=p/6.;
+   vec3 rockP=p/6.+(.12*field+.38*broad)*vec3(1.,.5,-1.);
    vec3 stone=texture2D(uRockColor,rockP.zy).rgb*blend.x+texture2D(uRockColor,rockP.xz).rgb*blend.y+texture2D(uRockColor,rockP.xy).rgb*blend.z;
    // The aerial scan includes plants: neutralize their green dominance only
    // on exposed mineral surfaces, retaining photographed cracks and strata.
    float mineral=dot(stone,vec3(.299,.587,.114));
    float vegetation=smoothstep(.005,.095,stone.g-max(stone.r,stone.b));
    stone=mix(stone,vec3(mineral)*vec3(1.04,1.01,.93),.42+vegetation*.43);
-   stone*=.78+broad*.17+strata*.18;
+   stone=mix(stone,vec3(.132,.132,.12),.6*(1.-terrainDetail));
+   stone*=(.54+broad*.30+strata*.35)*(.72+shale*.4+mottle*.16);
    float bare=smoothstep(.48,.70,broad+mottle*.12)*(.28+slope*.64);
    vec3 soil=vec3(.135,.112,.079)*(.83+mottle*.28);
    grass=mix(grass,soil,bare);
    // Broad, connected rock outcrops also reach gentle hillsides; slope alone
    // previously left almost the entire roadside as a uniform grass blanket.
    float outcrop=smoothstep(.59,.74,broad+strata*.15);
-   float rock=clamp(smoothstep(.08,.38,slope+broad*.045)+outcrop*.66,0.,1.);
+   float rock=clamp(smoothstep(.07,.38,slope+broad*.045+(field-.5)*.21)+outcrop*(.43+.44*shale),0.,1.);
    vec3 ground=mix(grass,stone,rock);
    float sand=(1.-smoothstep(-1.,14.,p.y))*.75;
    ground=mix(ground,vec3(.25,.235,.17)*(mottle*.3+.8),sand);
@@ -134,7 +146,7 @@ export function terrainMaterial({distant=false,weather={}}={}){
    relief-=terrainN*dot(terrainN,relief);
    normal=normalize(normal+mat3(viewMatrix)*relief*terrainDetail);`);
  };
- mat.customProgramCacheKey=()=>`coast-terrain-${distant?'far-v7':'near-v6'}`;
+ mat.customProgramCacheKey=()=>`coast-terrain-${distant?'far-v8':'near-v7'}`;
  return mat;
 }
 

@@ -3,8 +3,8 @@ import {mergeVertices,toCreasedNormals} from 'three/addons/utils/BufferGeometryU
 import {environmentAssets} from './environment-assets.js';
 
 /** One shared weathered mesh; the existing spatial instance batches are retained. */
-export function coastalBoulderGeometry(){
- const source=new THREE.IcosahedronGeometry(1,3),positions=source.attributes.position;
+export function coastalBoulderGeometry(detail=3){
+ const source=new THREE.IcosahedronGeometry(1,detail),positions=source.attributes.position;
  for(let i=0;i<positions.count;i++){
   const x=positions.getX(i),y=positions.getY(i),z=positions.getZ(i);
   const fracture=1+.105*Math.sin(x*4.3+z*2.7)+.065*Math.sin(z*5.1-y*3.4);

@@ -57,7 +57,7 @@ export function createChinaRoute(legacyCurve,legacyLength){
  const parts=[],sections=[];let station=0;
  const add=(id,curve)=>{const length=curve.getLength(),part={id,curve,startS:station,endS:station+length,length};parts.push(part);station+=length;return part;};
  const group=(id,build,extra={})=>{const startS=station;build();const section={id,startS,endS:station,...extra,length:station-startS};sections.push(section);return section;};
- const line=(id,a,b)=>add(id,new GradedLine(a,b));
+ const line=(id,a,b)=>Object.assign(add(id,new GradedLine(a,b)),{straight:true});
  const arc=(id,cx,cz,r,a,b,y0,y1)=>add(id,new GradedArc(cx,cz,r,a,b,y0,y1));
  add('legacy',new CurveSlice(legacyCurve,0,.89,legacyLength));const extensionStartS=station;
  const exit=legacyCurve.getPointAt(.89),exitTangent=legacyCurve.getTangentAt(.89),returnPoint=legacyCurve.getPointAt(.993),returnTangent=legacyCurve.getTangentAt(.993);

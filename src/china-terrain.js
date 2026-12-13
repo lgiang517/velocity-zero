@@ -45,6 +45,14 @@ export function createChinaGround(track,coastalHeight){
   const exposed=Math.max(westRidge,eastRidge)/218;
   const folded=14+westRidge+eastRidge+northHills+natural+ribs*exposed-tributary*exposed;
   land=mix(land,folded,smooth(55,155,dist)*smooth(-1080,-810,z));
+  // Spurs leading into the first two hairpins. Vary the old flat ridge
+  // across its axis, tapering away from the pass and all road foundations.
+  const foothills=smooth(-2530,-2290,x)*(1-smooth(-2110,-1850,x))*smooth(-640,-495,z)*(1-smooth(-300,-80,z))*smooth(55,125,dist);
+  if(foothills>0){
+   const spine=mountainNoise((x+z*.45)/108,(z-x*.31)/84);
+   const cut=mountainNoise((x*.35+z+warp)/44,x/138);
+   land+=foothills*((spine-.46)*65+(mountainNoise(x/48,z/46)-.5)*19-18*(1-Math.abs(2*cut-1))**3);
+  }
   const riverAlong=(x-canyon.p.x)*canyon.right.x+(z-canyon.p.z)*canyon.right.z;
   const riverAcross=(x-canyon.p.x)*canyon.tan.x+(z-canyon.p.z)*canyon.tan.z-15*Math.sin((riverAlong+700)/50*.3);
   const riverCut=(1-smooth(25,85,Math.abs(riverAcross)))*(1-smooth(540,740,Math.abs(riverAlong)));

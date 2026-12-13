@@ -75,11 +75,17 @@ function geometryBuilder() {
 
 function grassGeometry() {
   const builder = geometryBuilder();
-  for (let i = 0; i < 6; i++) {
-    const angle = i * 2.4, x = Math.cos(angle) * .17, z = Math.sin(angle) * .17;
-    const h = .16 + random(i + 7) * .22, w = .008 + random(i + 12) * .007;
-    const leanX = Math.cos(angle) * .13, leanZ = Math.sin(angle) * .13;
-    builder.hull([[x - w, 0, z], [x + w, 0, z], [x + leanX * .4 + w * .4, h * .58, z + leanZ * .4], [x + leanX, h, z + leanZ]], [[0, 1, 2], [0, 2, 3]], (p, j) => j < 2 ? [.085, .13, .039] : [.25 + i % 2 * .05, .31, .085]);
+  // Fan blades from small tussocks, with scattered dry stems above the
+  // canopy. Dark roots ground the clumps even when shadows are disabled.
+  for (let i=0;i<88;i++) {
+    const tuft=Math.floor(i/11),a=i*2.4,angle=tuft*2.4;
+    const x=Math.cos(angle)*.36+Math.cos(a)*.085,z=Math.sin(angle)*.32+Math.sin(a)*.085;
+    const h=.22+random(i+7)*.31,w=.012+random(i+12)*.014;
+    const dx=Math.sin(a)*w,dz=-Math.cos(a)*w,lean=.08+random(i+22)*.26;
+    const lx=Math.cos(a)*lean,lz=Math.sin(a)*lean;
+    const tip=i%7===0?[.64,.48,.19]:[.28,.36,.12];
+    builder.hull([[x-dx,-.07,z-dz],[x+dx,-.07,z+dz],[x+lx,h,z+lz]],[[0,1,2]],
+      (_,j)=>j<2?[.080,.104,.032]:tip);
   }
   return builder.finish();
 }
@@ -191,7 +197,46 @@ function placementTools(world) {
   return {land};
 }
 
-function buildVegetation(world, place) {
+// Cast once at load against the actual overlapping road berm, coarse valley
+// and pass tiles. Procedural height alone misses the top surface on bends.
+export function passGroundCover(track,terrain,pass){
+  const grass=[],rocks=[];
+  if(!terrain||!pass?.section)return {grass,rocks};
+  const {section,features,landforms}=pass;
+  const tiles=terrain.meshes.concat(pass.meshes.filter(m=>m.userData.source.kind==='landform'));
+  const cast=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0));
+  const exclude=[features.gallery,...features.snowWalls];
+  const bands=164;
+  for(let i=0;i<bands;i++){
+    const seed=72+i*127,s=section.startS+section.length*(i+random(seed))/bands;
+    const side=i%2?1:-1,base=15+random(seed+3)**2*14;
+    const outcrop=base>21;
+    for(let j=0;j<8;j++){
+      const key=seed+j*11,station=s+random(key+1)*13-6.5;
+      if(exclude.some(x=>station>x.startS-24&&station<x.endS+24))continue;
+      const d=Math.max(14.8,base+random(key+2)*8-4);
+      const p=track.point(station,side*d);
+      const radius=(outcrop?3.5:1.2)*(.18+random(key+4)**3);
+      const near=landforms.nearestRoad(p.x,p.z);
+      if(near.distance<13.2+radius*1.6||Math.abs(near.s-station)>55)continue;
+      cast.ray.origin.set(p.x,800,p.z);
+      const local=tiles.filter(m=>cast.ray.intersectsBox(m.geometry.boundingBox));
+      const hit=cast.intersectObjects(local,false)[0];
+      if(!hit||Math.abs(hit.point.y-p.y)>16||hit.face.normal.y<.72)continue;
+      p.y=hit.point.y;
+      if(j<3||hit.face.normal.y<.88){
+        p.y-=radius*(.21+(1-hit.face.normal.y)*.6);
+        rocks.push({p,x:radius*1.18,y:radius*(.62+random(key+5)*.54),z:radius*.88,
+          ry:random(key+6)*TAU,rz:(random(key+7)-.5)*.7,color:['#c1bbab','#aaa8a1','#d0c3a8'][j%3]});
+      }else{
+        grass.push({p,x:1.55,y:.8+random(key+8)*.67,z:1.8,ry:random(key+9)*TAU,color:'#cec589'});
+      }
+    }
+  }
+  return {grass,rocks};
+}
+
+function buildVegetation(world, place, routeTrack) {
   const track = world.track, pines = [], broadleaves = [], grass = [], rocks = [];
   // Uneven grove centres leave alternating near/far openings toward the bay.
   for (let i = 0; i < 1200 && pines.length < 440; i++) {
@@ -218,6 +263,19 @@ function buildVegetation(world, place) {
     const scale = .55 + random(i + 581) * 1.35;
     grass.push({p, x: scale * (1 + random(i + 884)), y: scale, z: scale, ry: random(i + 51) * TAU, color: i % 4 ? '#b6b689' : '#cbc1a0'});
   }
+  // The coastal ribbon sits 20 cm below the road, well above groundHeight.
+  // Root grass directly in that mesh, outside the steel and off paved sites.
+  for(const side of [-1,1])for(let i=0;i*1.55<track.length*.212;i++){
+    const seed=i*3.91+side*611,s=i*1.55+random(seed)*1.45;
+    if(random(seed+1)<.31+.28*Math.sin(.09*s+side))continue;
+    const d=11.1+random(seed+2)*2.7;
+    const p=track.point(s,side*d,-.2);
+    if(world.roadsideSites?.some(site=>site.p.distanceTo(p)<site.radius+1)||
+       world.neighborhoodPaths?.containsPoint(p.x,p.z,1))continue;
+    const scale=.62+random(seed+5)*.82;
+    grass.push({p,x:1.2,y:scale,z:1.6+random(seed+4),ry:track.sample(s).heading,
+      color:random(seed+6)<.42?'#ebda8b':'#bbc583'});
+  }
   for (let i = 0; i < 440 && rocks.length < 135; i++) {
     const s = random(i * 4.7 + 99) * track.length, side = i % 3 ? 1 : -1;
     const radius = 1.0 + random(i + 712) * 3.4;
@@ -226,6 +284,8 @@ function buildVegetation(world, place) {
     p.y -= radius * .22;
     rocks.push({p, x: radius * (1 + random(i + 888) * .6), y: radius * (.65 + random(i + 2) * .7), z: radius, ry: random(i + 556) * TAU, rx: .23 * Math.sin(i), color: stoneColors[i % stoneColors.length]});
   }
+  const alpine=passGroundCover(routeTrack,world.chinaTerrain,world.dukuScenery);
+  grass.push(...alpine.grass);
   const firMaterial = canopyMaterial(world,'pine');
   const firBatches = batch(world, 'Continuous coastal fir crowns', coniferGeometry(), firMaterial, pines, {trackItems: true});
   const leafMaterial = canopyMaterial(world,'broadleaf');
@@ -234,7 +294,9 @@ function buildVegetation(world, place) {
   const bark=barkMaterial(world);
   batch(world,'Conifer trunk and branch structure',coniferWoodGeometry(),bark,pines);
   batch(world,'Broadleaf trunk and branch structure',broadleafWoodGeometry(),bark,broadleaves);
-  batch(world, 'Fractured coastal boulders', coastalBoulderGeometry(), coastalBoulderMaterial(), rocks);
+  const stone=coastalBoulderMaterial();
+  batch(world, 'Fractured coastal boulders', coastalBoulderGeometry(), stone, rocks);
+  if(alpine.rocks.length)batch(world,'Pass rockfall',coastalBoulderGeometry(1),stone,alpine.rocks,{chunk:220});
   world.sceneryStats.trees = pines.length + broadleaves.length;
   world.sceneryStats.grassClumps = grass.length;
 }
@@ -523,7 +585,7 @@ export function buildCoastalScenery(world) {
   const place = placementTools(world);
   buildRoadsideBuildings(world, place);
   world.neighborhood=buildNeighborhood(world,world.roadsideSites);
-  buildVegetation(world, place);
+  buildVegetation(world, place, routeTrack);
   buildCity(world, place);
   buildPort(world, place);
   buildTurbines(world, place);

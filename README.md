@@ -1,12 +1,22 @@
 # VELOCITY ZERO
 
-**An original coastal driving experience for the browser.** Chase the horizon along a continuous ~6.87 km island road that threads coast, mountain, tunnel, city, harbour and a sea bridge. Dynamic single-track vehicle physics, PBR cars, licensed racing music and short event sound effects, seven race rules and competitors with their own driving styles.
+**An original coastal driving experience for the browser.** Chase the horizon along a continuous ~16.29 km scenic road that threads coast, mountain, tunnel, city, harbour and a sea bridge. Dynamic single-track vehicle physics, PBR cars, licensed racing music and short event sound effects, eight race rules and competitors with their own driving styles.
 
 > **Play it online:** [**https://lgiang517.github.io/velocity-zero/**](https://lgiang517.github.io/velocity-zero/) — or build locally with `npm run build`, then serve `dist/` (or run `npm run preview`). Details below.
 
 ---
 
-一款原创的浏览器海岸赛车游戏。沿海岸、山路、隧道、城市、港口和跨海桥驾驶，路线连续，全长约 6.87 公里。
+一款原创的浏览器海岸赛车游戏。沿海岸、山路、隧道、城市、港口和跨海桥驾驶，路线连续，全长约 16.29 公里。
+
+## 本地优化版
+
+在本机双击 `启动游戏.command`，等浏览器打开，游戏时保持终端窗口开启。网页使用 WebGL2。启动器需要 macOS 的 /usr/bin/python3 和已构建的 dist 目录。线上链接指向原来的发布版本。
+
+首页点击“独库四连弯”直达 G217 的 1.78 公里短赛。四个发卡弯依次向右、左、右、左。入弯前减速，过弯时尽量将车保持在柏油路上，避免碰撞、停车、倒车和复位。每弯要保持约 53 km/h 以上的平均推进速度。上方四个菱形记录各弯结果。个人纪录先比较达标弯数，相同则用时短者优先，按车型、天气和辅助设置分别保存。
+
+小地图朝向前方，标出近处对手、交通、弯道和终点。屏幕上方显示弯向、距离和建议时速。橙色提示需要减速，右侧的小箭头预告连续弯。建议根据当前车速、路面湿度、车型和道路曲率估算，无法预知每处积水、坡度或其他车辆。可在设置里单独关闭，所有操作始终由玩家控制。
+
+流畅通过完整弯道可依次补充 6、8、10、12 点氮气，单弯最多 12 点，储量上限 100。撞车、驶离路面或复位会打断连续奖励。跟车镜头随速度和氮气变化，开启系统“减少动态效果”可关闭动态视角变化。
 
 ## 启动
 
@@ -17,7 +27,7 @@ npm install
 npm run dev
 ```
 
-打开终端给出的地址。正式版本使用 `npm run build` 生成，然后 `npm run preview` 预览。除可选字体外，运行素材均在项目内；字体无法加载时使用本机字体。
+打开终端给出的地址。正式版本使用 `npm run build` 生成，然后 `npm run preview` 预览。游戏使用本机字体和本地素材。
 
 ## 操作
 
@@ -33,9 +43,18 @@ npm run dev
 
 车辆完全由玩家掌握方向、油门、刹车与氮气，不自动循弯，也不会替玩家预判弯道刹车；松油门会通过发动机制动自然减速。键盘有渐进转向与车速相关的舵量；默认开启 ABS 和车身侧滑稳定辅助，可在设置中关闭。入弯前刹车，侧滑时反打方向，手刹可主动漂移。氮气通过高速驾驶、尾流、近距离超车和漂移补充。
 
+### 驾驶提示
+
+- 微调方向时轻点 A 或 D。长按后迅速换向会加快反打，松手后方向盘逐渐回正。
+- 湿地起步、急转或拉起手刹时，轮胎可传递的驱动力下降。仪表显示「抓地力已到极限」时，先减小转向角，再补油。
+- 氮气按实际获得的额外推力扣除。耗尽后松开 Shift 或触屏氮气键，补充后再按。刹车优先于油门和氮气。
+- 高速直行时先把车头对正，再松开方向键。开启稳定辅助后，系统只在直路上收敛细小的残余偏角。它不会把车拉到车道中央，关闭辅助可保留原航向。
+- 刹停后继续按住 S 约半秒挂入倒挡，用 A / D 小半径转向。松开 S 会减速，仍在后退时再按可继续倒车。
+- 疾风隧道入口有开灯提示，车灯会自动点亮。黄绿色荧光标勾勒护栏，黄色弯道牌指示转向，绿牌标注步行疏散方向和距离。消防通道和行人门是场景设施，车辆仍需沿主路通行。
+
 ## 已有内容
 
-三种原创汽车、七种比赛规则、两种驾驶镜头、完整倒计时和比赛结算、个人纪录、交通车辆、具有不同驾驶风格的对手。所有比赛模式使用同一条海岛公路，山路模式使用其中一段。车辆间接触按车身矩形、质量和相对速度处理，每次物理更新都防止穿透；所有车辆均使用显示插值。
+三款汽车、八种比赛规则、两种驾驶镜头、完整倒计时和比赛结算、个人纪录、交通车辆、具有不同驾驶风格的对手。所有模式共享同一条环线，山路对决和独库四连弯各取其中一段。车辆间接触按车身矩形、质量和相对速度处理，每次物理更新都防止穿透；所有车辆均使用显示插值。
 
 驾驶采用动态单轨车辆模型，包括连续转向、轮胎侧滑、纵向重量转移、前后轴抓地力、空气阻力、发动机制动、制动、ABS、手刹和湿地抓地变化。对手使用同一驾驶模型，根据前方弯道和附近车辆调整路线，不使用按排名直接修改速度的作弊加速。
 
@@ -51,7 +70,7 @@ npm run dev
 
 ## 交付范围
 
-这是完整可玩的浏览器原型，不等同于商业 AAA 游戏的制作规模和写实程度。汽车与场景布局为原创，使用 CC0 环境贴图及已署名配乐，没有使用真实品牌车型。玻璃和路面采用反射近似，不是完整屏幕空间反射。车辆没有完整的独立悬挂刚体模拟或永久车损，驾驶舱与外壳使用独立的几何细节层。尚不支持联机和手柄。
+这是完整可玩的浏览器原型，不等同于商业 AAA 游戏的制作规模和写实程度。车型及许可见[车型素材署名](public/models/CREDITS.md)，场景使用 CC0 环境贴图及已署名配乐。玻璃和路面采用反射近似，不是完整屏幕空间反射。车辆没有完整的独立悬挂刚体模拟或永久车损，驾驶舱与外壳使用独立的几何细节层。尚不支持联机和手柄。
 
 晴天、黄昏、夜晚、雨、暴雨、雾和变化天气可切换；湿路会减少抓地力，高速经过模拟积水区会进一步短暂减小抓地力。雨滴和水花属于实时视觉近似。
 

@@ -1,6 +1,7 @@
 import {createChinaRoute,CHINA_ROUTE_ID} from './china-route.js';
 import {BARRIER} from './road-boundaries.js';
 import * as THREE from 'three';
+const lerpHeading=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 export class CoastTrack {
   constructor({legacy=false}={}){
     // One continuous island road: coast, climbing pass, hairpins, skyline, port, bridge.
@@ -21,6 +22,16 @@ export class CoastTrack {
     }
     for(let i=0;i<this.count;i++){const a=this.samples[(i-1+this.count)%this.count].heading,b=this.samples[(i+1)%this.count].heading;this.samples[i].curvature=Math.atan2(Math.sin(b-a),Math.cos(b-a))/(2*this.step);}
     this.samples[this.count]={...this.samples[0],s:this.length,p:this.samples[0].p.clone(),tan:this.samples[0].tan.clone(),right:this.samples[0].right.clone()};
+    // A 3 m sample interval may straddle a curve/straight junction. Insert
+    // the exact tangent there so interpolation cannot bleed onto the straight.
+    this.junctions=new Map();
+    for(const part of this.parts||[])if(part.straight){
+      const v=part.curve.getTangentAt(.5),heading=Math.atan2(v.x,v.z);
+      for(const s of [part.startS,part.endS]){
+        const index=s/this.step,i=Math.floor(index),fraction=index-i;
+        if(fraction>1e-8&&fraction<1-1e-8)this.junctions.set(i,{fraction,heading});
+      }
+    }
     this.bounds={minX:Math.min(...this.samples.map(q=>q.p.x)),maxX:Math.max(...this.samples.map(q=>q.p.x)),minZ:Math.min(...this.samples.map(q=>q.p.z)),maxZ:Math.max(...this.samples.map(q=>q.p.z))};
   }
   section(id){return this.sections.find(section=>section.id===id)||null;}
@@ -44,12 +55,26 @@ export class CoastTrack {
     if(a<=BARRIER.offset)return sign*THREE.MathUtils.lerp(asphaltHalfWidth,barrierOffset,(a-8.4)/(BARRIER.offset-8.4));
     return sign*(barrierOffset+a-BARRIER.offset);
   }
+  segmentHeading(i,f){
+    const a=this.samples[i].heading,b=this.samples[i+1].heading,j=this.junctions.get(i);
+    if(!j)return lerpHeading(a,b,f);
+    return f<j.fraction?lerpHeading(a,j.heading,f/j.fraction):lerpHeading(j.heading,b,(f-j.fraction)/(1-j.fraction));
+  }
+  // Same frame as sample(), without allocating vectors for every physics tick.
+  headingAt(distance){
+    const s=((distance%this.length)+this.length)%this.length;
+    if(this.legacyTrack&&!this.sectionAt(s)){
+      return this.legacyTrack.headingAt(s<this.extensionStartS?s:this.legacyLength*.993+(s-this.extensionEndS));
+    }
+    const idx=s/this.step,i=Math.floor(idx);
+    return this.segmentHeading(i,idx-i);
+  }
   sample(distance){
     const wrapped=((distance%this.length)+this.length)%this.length,idx=wrapped/this.step,i=Math.floor(idx),f=idx-i;
     const a=this.samples[i],b=this.samples[i+1];
     const section=this.sectionAt(wrapped);
     if(this.legacyTrack&&!section){const oldS=wrapped<this.extensionStartS?wrapped:this.legacyLength*.993+(wrapped-this.extensionEndS);return {...this.legacyTrack.sample(oldS),s:wrapped,sectionId:'legacy',...this.roadProfile(wrapped)};}
-    return {s:wrapped,sectionId:section?.id||'legacy',...this.roadProfile(wrapped),p:a.p.clone().lerp(b.p,f),tan:a.tan.clone().lerp(b.tan,f).normalize(),right:a.right.clone().lerp(b.right,f).normalize(),heading:a.heading+Math.atan2(Math.sin(b.heading-a.heading),Math.cos(b.heading-a.heading))*f,curvature:a.curvature+(b.curvature-a.curvature)*f,slope:a.slope+(b.slope-a.slope)*f};
+    return {s:wrapped,sectionId:section?.id||'legacy',...this.roadProfile(wrapped),p:a.p.clone().lerp(b.p,f),tan:a.tan.clone().lerp(b.tan,f).normalize(),right:a.right.clone().lerp(b.right,f).normalize(),heading:this.segmentHeading(i,f),curvature:a.curvature+(b.curvature-a.curvature)*f,slope:a.slope+(b.slope-a.slope)*f};
   }
   point(distance,lateral=0,height=0){const q=this.sample(distance);return q.p.addScaledVector(q.right,lateral).add(new THREE.Vector3(0,height,0));}
   region(s){if(this.legacyTrack){const section=this.sectionAt(s);if(section?.region)return section.region;if(section)return 'SCENIC CONNECTOR';const distance=((s%this.length)+this.length)%this.length;return this.legacyTrack.region(distance<this.extensionStartS?distance:this.legacyLength*.993+(distance-this.extensionEndS));}const t=((s%this.length)+this.length)%this.length/this.length;if(t<.20)return 'PACIFIC COAST HIGHWAY';if(t<.48)return 'KAZE MOUNTAIN PASS';if(t<.67)return 'SOLSTICE CITY';if(t<.78)return 'EASTERN PORT';if(t<.89)return 'HIGHLAND EXPRESSWAY';return 'HORIZON BRIDGE';}

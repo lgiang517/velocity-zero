@@ -57,8 +57,16 @@ vec2 chinaRotate(vec2 p){return mat2(.819,-.574,.574,.819)*p;}
    float scannedPlants=smoothstep(.008,.10,mineral.g-max(mineral.r,mineral.b));
    vec3 mineralPhoto=mix(mineral,vec3(mineralLuma)*vec3(1.04,1.01,.97),.36+scannedPlants*.5);
    vec3 mineralTint=clamp(vColor.rgb/vec3(.27,.245,.205),vec3(.62),vec3(1.4));
-   vec3 rockPhoto=mineralPhoto*mineralTint*(.86+bedding*.10);
+   // Strata break through the turf in connected patches. The already sampled
+   // rock luminance carries the small-scale edge breakup on both GPU profiles.
+   float contrast=clamp((mineralLuma-.17)*2.4,-.31,.48);
+   float seams=dot(vMountainWarp,vec3(.68,.71,-.39))+.26*contrast+.11*bedding;
+   float exposure=smoothstep(.04,.36,seams+.48*(1.-mountainN.y));
+   grassCover*=1.-exposure*.97;
+   vec3 rockPhoto=mineralPhoto*mineralTint*(.84+bedding*.105+contrast*.63);
    vec3 grassSurface=mix(grassPhoto,vec3(dot(grassPhoto,vec3(.299,.587,.114))),.25)*vec3(.72,.86,.68);
+   float dry=smoothstep(-.36,.36,vMountainWarp.x-vMountainWarp.z*.58+contrast*.24);
+   grassSurface*=mix(vec3(.57,.73,.64),vec3(1.18,1.06,.84),dry);
    vec3 photoSurface=mix(rockPhoto,grassSurface,grassCover);
    diffuseColor.rgb=mix(diffuseColor.rgb,photoSurface,mix(.35,.90,detail)*(1.-snowCover));
    diffuseColor.rgb*=max(.78,vMountainData.z)*(1.-uChinaWet*.20*(1.-snowCover));`);
@@ -67,7 +75,15 @@ vec2 chinaRotate(vec2 p){return mat2(.819,-.574,.574,.819)*p;}
    float relief=(mineralLuma*.095+bedding*.012)*detail*(1.-grassCover*.75)*(1.-snowCover);
    vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),r1=cross(dy,normal),r2=cross(normal,dx);
    float det=dot(dx,r1)*faceDirection;vec3 grad=sign(det)*(dFdx(relief)*r1+dFdy(relief)*r2);
-   normal=normalize(max(abs(det),.000001)*normal-grad);`);
+   normal=normalize(max(abs(det),.000001)*normal-grad);
+   // At a crest the interpolated normal can face away from the viewer while
+   // its triangle is still front-facing. Keep GGX on the visible hemisphere.
+   vec3 eye=normalize(vViewPosition);
+   float minFacing=clamp(dot(normalize(cross(dx,dy)),eye)*.6,0.,.22);
+   normal=normalize(normal+eye*max(0.,minFacing-dot(normal,eye)));`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   // A rough rock or meadow silhouette scatters the low sun.
+   reflectedLight.directSpecular*=smoothstep(.02,.23,dot(normal,eye))*mix(.32,.82,uChinaWet);`);
  };
- material.customProgramCacheKey=()=> 'china-mountain-geology-v4-'+(mobile?'coarse':'desktop');world.chinaMountainMaterial=material;return material;
+ material.customProgramCacheKey=()=> 'china-mountain-geology-v5-'+(mobile?'coarse':'desktop');world.chinaMountainMaterial=material;return material;
 }

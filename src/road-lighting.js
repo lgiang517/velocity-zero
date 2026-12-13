@@ -10,7 +10,13 @@ export class RoadLighting{
   this.stats={streetBudget:ROAD_LIGHT_BUDGET.street,trafficBudget:ROAD_LIGHT_BUDGET.traffic,fixtures:this.fixtures.length,activeStreet:0,activeTraffic:0,amount:0};
   this.street=Array.from({length:ROAD_LIGHT_BUDGET.street},()=>{const l=new THREE.SpotLight('#ffe0aa',0,48,1.08,.72,2);l.castShadow=false;world.scene.add(l,l.target);return l;});
   this.traffic=new THREE.SpotLight('#e8efff',0,70,.47,.75,1.6);this.traffic.castShadow=false;world.scene.add(this.traffic,this.traffic.target);
-  this.poolMaterial=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{amount:{value:0}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 vUv;uniform float amount;void main(){vec2 d=(vUv-.5)*2.;float a=pow(max(0.,1.-dot(d,d)),2.);gl_FragColor=vec4(.96,.72,.38,a*amount*.13);}'});
+  this.poolMaterial=new THREE.ShaderMaterial({visible:false,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{amount:{value:0}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec2 vUv;uniform float amount;
+   void main(){
+    vec2 d=(vUv-.5)*2.;float a=pow(max(0.,1.-dot(d,d)),2.);
+    gl_FragColor=vec4(.96,.72,.38,a*amount*.13);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }`});
   // Follow actual road curvature and banking rather than laying large flat cards
   // across sloped carriageways. Geometry is built once and spatially culled.
   const positions=[],uv=[],indices=[];
@@ -23,10 +29,16 @@ export class RoadLighting{
  update(dt,position,night){
   const amount=THREE.MathUtils.smoothstep(night,.12,.72);this.stats.amount=amount;this.poolMaterial.uniforms.amount.value=amount;
   for(const m of this.world.bridgeLampMaterials||[])m.emissiveIntensity=.08+amount*3.2;
+  this.poolMaterial.visible=amount>=.001;
+  if(!this.poolMaterial.visible){
+   // Preserve the light count (shader variants), skip the transparent geometry and search.
+   if(this.stats.activeStreet)for(const light of this.street)light.intensity=0;
+   this.stats.activeStreet=0;this.refresh=0;return;
+  }
   this.refresh-=dt;
   if(this.refresh<=0){this.refresh=ROAD_LIGHT_BUDGET.refreshSeconds;this.selected=nearestRoadLights(this.fixtures,position);}
   this.stats.activeStreet=0;
-  for(let i=0;i<this.street.length;i++){const light=this.street[i],item=this.selected[i];light.intensity=0;if(!item||amount<.001)continue;
+  for(let i=0;i<this.street.length;i++){const light=this.street[i],item=this.selected[i];light.intensity=0;if(!item)continue;
    const f=item.fixture;light.position.copy(f.position);light.target.position.copy(f.roadPoint);light.intensity=340*amount;this.stats.activeStreet++;
   }
  }

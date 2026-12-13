@@ -1,7 +1,18 @@
 import {BARRIER,barrierLimit,lateralExtent} from './road-boundaries.js';
 const GEAR_RATIOS=[3.3,2.35,1.72,1.31,1.06,.87];
+const REVERSE_DELAY=.46;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const smooth=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
 export const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
+
+// Round off the traction limit over its last 8% on either side. The slope
+// falls continuously from 1 to 0, leaving small throttle inputs unchanged.
+function limitDrive(request,limit){
+  const band=.08*limit;
+  const overlap=Math.max(0,band-Math.abs(request-limit));
+  return Math.min(request,limit)-overlap*overlap/(4*band);
+}
+
 export const CARS = [
   // Driving values below are game tuning, not manufacturer performance claims.
   {id:'db12',name:'ASTON MARTIN DB12',type:'GRAND TOURER / REAR-WHEEL DRIVE',description:'Sculpted grand touring. Original cockpit and four-wheel assembly.',mass:1788,hp:680,power:445000,drive:'RWD',grip:1.18,response:18,steer:.47,wheelbase:2.805,drag:.44,maxSpeed:90,brake:8.2,rearGrip:1.08,length:4.726,width:2.134,nativeCabin:true},
@@ -10,6 +21,7 @@ export const CARS = [
 ];
 export const MODES = [
   {id:'sprint',name:'SPRINT',desc:'One coast. One rival. First to the finish.',rivals:1,laps:1,traffic:0},
+  {id:'duku',name:'DUKU FOUR',desc:'Four hairpins. Stay on the asphalt, carry speed and avoid hits. Ties go to the faster run.',rivals:0,laps:1,traffic:0},
   {id:'circuit',name:'CIRCUIT',desc:'Two laps around the island. Three rivals.',rivals:3,laps:2,traffic:0},
   {id:'touge',name:'TOUGE',desc:'A technical mountain duel. Every apex counts.',rivals:1,laps:1,traffic:0,start:.25,length:.33},
   {id:'midnight',name:'MIDNIGHT RUN',desc:'After dark. Thread your way through traffic.',rivals:2,laps:1,traffic:12},
@@ -21,25 +33,33 @@ export const MODES = [
 /** Dynamic single-track model in road coordinates. SI units; positive steering follows the positive road lateral axis. */
 export class VehiclePhysics {
   constructor(config=CARS[0]) { this.config=config; this.reset(); }
-  reset(s=0,d=0) { Object.assign(this,{s,d,u:0,v:0,yaw:0,r:0,steer:0,throttle:0,brake:0,roll:0,pitch:0,nitro:100,boost:false,rpm:900,gear:0,temperature:55,brakeHeat:0,slip:0,grip:1,impact:0,score:0,combo:1,driftTime:0,distance:0,topSpeed:0,collisions:0,lastAccel:0,reverseHold:0,shifting:0,shiftEvent:false,medianSide:0}); }
+  reset(s=0,d=0) { Object.assign(this,{s,d,u:0,v:0,yaw:0,r:0,steer:0,throttle:0,brake:0,roll:0,pitch:0,nitro:100,boost:false,boostSpent:false,tractionLoss:0,rpm:900,gear:0,temperature:55,brakeHeat:0,slip:0,grip:1,impact:0,score:0,combo:1,driftTime:0,distance:0,topSpeed:0,collisions:0,lastAccel:0,reverseHold:0,shifting:0,shiftEvent:false,medianSide:0}); }
   step(dt, input, road={curvature:0,slope:0,wet:0}, assists=true) {
     const c=this.config, oldU=this.u,oldD=this.d;
     // The driver brake pedal overrides engine torque even when W is still held.
     const driveThrottle=(input.brake||0)>0?0:(input.throttle||0);
+    const backing=this.u<0;
+    const reverseRequested=(input.brake||0)>.7&&!(input.throttle>0);
+    const reverseDrive=backing&&reverseRequested&&this.reverseHold>REVERSE_DELAY;
     this.impact=Math.max(0,this.impact-dt*2.7);
-    const steerTarget=clamp(input.steer||0,-1,1)*c.steer/(1+Math.abs(this.u)/32);
+    // More steering travel for parking, tapering to the normal lock at 9 m/s.
+    const lock=backing?1+.22*(1-smooth((-this.u-4)/5)):1;
+    const steerTarget=clamp(input.steer||0,-1,1)*c.steer/(1+Math.abs(this.u)/32)*lock;
     const rackRate=steerTarget*this.steer<0?c.response*1.8:c.response;
-    this.steer=damp(this.steer,steerTarget,rackRate,dt);
+    this.steer=damp(this.steer,steerTarget,backing?1.4*rackRate:rackRate,dt);
     this.throttle=damp(this.throttle,driveThrottle,driveThrottle>0?7:24,dt);
     this.brake=damp(this.brake,input.brake||0,28,dt);
-    this.boost=!!input.nitro && driveThrottle>0 && this.nitro>1 && this.u>8 && this.throttle>.4;
-    this.nitro=clamp(this.nitro+(this.boost?-25:Math.abs(this.u)>40?1.6:.18)*dt,0,100);
-    this.temperature=clamp(this.temperature+(this.slip*17+this.brake*Math.abs(this.u)*.11-(this.temperature-60)*.025)*dt,20,125);
-    this.brakeHeat=clamp(this.brakeHeat+(this.brake*Math.abs(this.u)*.018-this.brakeHeat*.2)*dt,0,1);
+    const serviceBrake=reverseDrive?0:this.brake;
+    this.temperature=clamp(this.temperature+(this.slip*17+serviceBrake*Math.abs(this.u)*.11-(this.temperature-60)*.025)*dt,20,125);
+    this.brakeHeat=clamp(this.brakeHeat+(serviceBrake*Math.abs(this.u)*.018-this.brakeHeat*.2)*dt,0,1);
     const tireTemp=1-Math.abs(this.temperature-78)*.0016;
     const shoulderT=clamp((Math.abs(this.d)-((road.asphaltHalfWidth??8.4)-.3))/1.1,0,1);
     const shoulder=1-.18*shoulderT*shoulderT*(3-2*shoulderT);
-    const aquaplane=road.wet>.7 && Math.sin(this.s*.078)> .84 && this.u>48 ? .7:1;
+    // The water film follows the same patches as the road shader. Blend
+    // through entry and exit instead of switching tyre grip in one tick.
+    const film=smooth((road.wet-.7)/.17)*smooth((this.u-48)/7);
+    // Half of the maximum loss at the visible water boundary (0.84).
+    const aquaplane=1-.30*film*smooth((Math.sin(this.s*.078)-.68)/.32);
     const mu=c.grip*(1-road.wet*.31)*tireTemp*shoulder*aquaplane;
     this.grip=mu;
     const brakeLock=!assists && this.brake>.85 && Math.abs(this.u)>18 ? .59:1;
@@ -56,22 +76,24 @@ export class VehiclePhysics {
     const rearSlip=-Math.atan2(this.v-b*this.r,speed);
     const handbrake=input.handbrake? .32:1;
     const powerSlip=c.drive==='RWD' ? 1-this.throttle*clamp(Math.abs(this.steer)*(assists?.45:2),0,assists?.04:.18):1;
-    const frontLimit=frontLoad*mu*brakeLock*(1-this.brake*.16);
+    const frontLimit=frontLoad*mu*brakeLock*(1-serviceBrake*.16);
     const rearLimit=rearLoad*mu*c.rearGrip*handbrake*powerSlip*brakeLock;
     const frontForce=frontLimit*Math.tanh(frontSlip*75000/frontLimit);
     const rearForce=rearLimit*Math.tanh(rearSlip*78000/rearLimit);
-    // Blend parking kinematics into tyre dynamics instead of switching at 3 m/s.
-    const blend=clamp((Math.abs(this.u)-2)/8,0,1);
-    const dynamicWeight=blend*blend*(3-2*blend);
-    const kinematicR=this.u*Math.tan(this.steer)/c.wheelbase;
+    // Keep a kinematic contribution across the reverse range. Pure tyre
+    // dynamics can sustain the old yaw through a full reversal of the rack.
+    const dynamicWeight=smooth((Math.abs(this.u)-2)/(backing?12:8));
+    const parkingRate=backing?20:12;
+    const maxYaw=mu*g/speed;
+    const wheelYaw=this.u*Math.tan(this.steer)/c.wheelbase;
+    const kinematicR=backing?clamp(wheelYaw,-maxYaw,maxYaw):wheelYaw;
     const kinematicV=b*kinematicR;
     const dynamicV=this.v+((frontForce+rearForce)/mass-this.u*this.r)*dt;
     const dynamicR=this.r+(a*frontForce-b*rearForce)/(mass*c.wheelbase*c.wheelbase*.24)*dt;
-    this.v=damp(this.v,kinematicV,12,dt)*(1-dynamicWeight)+dynamicV*dynamicWeight;
-    this.r=damp(this.r,kinematicR,12,dt)*(1-dynamicWeight)+dynamicR*dynamicWeight;
+    this.v=damp(this.v,kinematicV,parkingRate,dt)*(1-dynamicWeight)+dynamicV*dynamicWeight;
+    this.r=damp(this.r,kinematicR,parkingRate,dt)*(1-dynamicWeight)+dynamicR*dynamicWeight;
     // ESC uses the actual front wheels and local tyre state, never road heading or a target lane.
     if(assists&&!input.handbrake){
-      const maxYaw=mu*g/Math.max(4,Math.abs(this.u));
       const understeer=Math.max(0,mass/c.wheelbase*(b/75000-a/78000));
       const requestedYaw=clamp(this.u*Math.tan(this.steer)/(c.wheelbase+understeer*this.u*this.u),-maxYaw,maxYaw);
       // Remove extra rear rotation; do not manufacture yaw before the tyres respond.
@@ -89,25 +111,55 @@ export class VehiclePhysics {
     if(this.u>c.maxSpeed)engine*=clamp(1-(this.u-c.maxSpeed)/6,0,1);
     this.shifting=Math.max(0,this.shifting-dt);
     if(this.shifting>0)engine*=.4;
+    // A fourth-power grip envelope allows power through moderate turns and
+    // reserves traction for steering close to saturation. Only the driven
+    // axles put torque down, so AWD retains front drive with the rear locked.
+    const capacity=(frontLoad+rearLoad)*mu;
+    const cornering=Math.min(.98,(Math.abs(frontForce)+Math.abs(rearForce))/capacity);
+    const driven=c.drive==='AWD'?(1+handbrake)*.5:.96*handbrake;
+    const limit=capacity/mass*driven*Math.pow(1-cornering**4,.25);
+    let drive=limitDrive(engine,limit);
+    // Filter short transients such as gear changes out of the grip cue.
+    const loss=engine>0?1-drive/engine:0;
+    this.tractionLoss=damp(this.tractionLoss,loss,loss>this.tractionLoss?14:5,dt);
+    // A held button cannot spend each tiny refill after the tank runs dry.
+    // Meter charge by the extra acceleration that reaches the road.
+    if(!input.nitro)this.boostSpent=false;
+    else if(this.nitro===0)this.boostSpent=true;
+    // A shift's brief torque cut alone must not trigger a burst on wet tyres.
+    const canBoost=!this.shifting||this.boost;
+    this.boost=false;
+    if(canBoost&&input.nitro&&!this.boostSpent&&!input.handbrake&&driveThrottle>0&&this.u>8&&this.throttle>.4){
+      const boosted=limitDrive(engine+6.3,limit);
+      const used=Math.min((boosted-drive)/6.3,this.nitro/(25*dt));
+      this.boost=used>0;
+      drive+=used*6.3;
+      this.nitro-=used*25*dt;
+      if(this.nitro<1e-6){this.nitro=0;this.boostSpent=true;}
+    }
+    if(!this.boost)this.nitro=Math.min(100,this.nitro+(Math.abs(this.u)>40?1.6:.18)*dt);
     const direction=this.u>=0?1:-1;
     // Sport-gear overrun: compression drag starts at lift-off, then builds as the throttle closes.
     // Resistance depends only on local speed and throttle; slope still acts independently.
-    const engineBraking=(driveThrottle>0?0:1-.15*this.throttle)*(1.5+Math.abs(this.u)*.044)*clamp(Math.abs(this.u)/2,0,1);
-    const drag=(.19+c.drag*this.u*this.u/mass+engineBraking)*direction;
-    let braking=this.brake*Math.min(c.brake*(1-road.wet*.25),mu*g*(assists?1:brakeLock));
+    const engineBraking=(driveThrottle>0||reverseDrive?0:1-.15*this.throttle)*(1.5+Math.abs(this.u)*.044)*clamp(Math.abs(this.u)/2,0,1);
+    // Stronger overrun in the short reverse gear. Only lift-off after
+    // deliberate selection gets this drag, never uncommanded rollback.
+    const reverseDrag=this.reverseHold>REVERSE_DELAY&&!input.brake&&!input.throttle?2.2*clamp(-this.u/.38,0,1):0;
+    const drag=(.19+c.drag*this.u*this.u/mass+engineBraking+reverseDrag)*direction;
+    let braking=serviceBrake*Math.min(c.brake*(1-road.wet*.25),mu*g*(assists?1:brakeLock));
     if(input.handbrake)braking+=3.3;
-    const driveDirection=Math.abs(this.u)>.15?Math.sign(this.u):1;
-    let acc=engine+(this.boost?6.3:0)-drag-braking*driveDirection-road.slope*g;
+    let acc=drive-drag-braking*direction-road.slope*g;
     // S selects reverse only after the initial stop-and-hold. Once engaged,
     // retain it while coasting backwards so another S press does not brake first.
     // Rest, forward throttle, and uncommanded rollback must not retain that intent.
-    const reverseRequested=(input.brake||0)>.7 && !(input.throttle>0);
-    if(this.u<.3 && (this.u>-.3 || this.reverseHold>.65) && this.throttle<.05 && reverseRequested){
+    if((this.u===0||reverseDrive)&&this.throttle<.05&&reverseRequested){
       if(this.brake>.7)this.reverseHold+=dt;
-      if(this.reverseHold>.65)acc=-3.6-drag;
-    }else if(this.u>=-.18 || input.throttle>0 || this.reverseHold<=.65)this.reverseHold=0;
+      if(this.reverseHold>REVERSE_DELAY)acc=-3.6-drag;
+    }else if(this.u>=-.18 || input.throttle>0 || this.reverseHold<=REVERSE_DELAY)this.reverseHold=0;
     this.u+=acc*dt;
-    if(oldU>=0&&this.u<0&&this.reverseHold<.65)this.u=0;
+    if(oldU>=0&&this.u<0&&this.reverseHold<=REVERSE_DELAY)this.u=0;
+    // Settle a release or uncommanded rollback before counting a fresh hold.
+    if(backing&&!reverseDrive&&!driveThrottle&&this.u>-.15){this.u=0;this.reverseHold=0;}
     this.u=clamp(this.u,-9,c.maxSpeed+18);
     if(Math.abs(this.u)<.18&&this.throttle<.02&&this.brake<.1){this.u=0;this.reverseHold=0;}
     this.lastAccel=damp(this.lastAccel,(this.u-oldU)/dt,8,dt);
@@ -116,7 +168,20 @@ export class VehiclePhysics {
     const advance=along/Math.max(.65,1-road.curvature*this.d)*dt;
     this.s+=advance;this.distance+=Math.max(0,advance);
     this.d+=lateral*dt;
-    this.yaw+=this.r*dt-road.curvature*advance;
+    // Relative yaw is measured in the sampled road frame. Integrating the
+    // smoothed curvature across a join used to rotate even a coasting car.
+    const turn=road.track?.headingAt
+      ? road.track.headingAt(this.s)-(road.heading??road.track.headingAt(this.s-advance))
+      : road.curvature*advance;
+    // With stability enabled only, damp tiny release errors on a true
+    // straight. No lateral target, curve preview, or input override.
+    if(assists&&road.track&&Math.abs(turn)<1e-9&&Math.abs(road.curvature)<1e-7&&
+       this.u>28&&!input.steer&&!input.handbrake&&!input.brake&&!this.impact&&
+       Math.abs(this.steer)<.0006&&Math.abs(this.v)<.24&&Math.abs(this.r)<.04){
+      const settle=smooth((this.u-28)/12)*smooth((.016-Math.abs(this.yaw))/.008);
+      this.r=damp(this.r,-this.yaw*4,16*settle,dt);
+    }
+    this.yaw+=this.r*dt-turn;
     this.yaw=Math.atan2(Math.sin(this.yaw),Math.cos(this.yaw));
     this.slip=Math.abs(Math.atan2(this.v,Math.max(3,Math.abs(this.u))));
     this.roll=damp(this.roll,clamp(-((frontForce+rearForce)/mass*dynamicWeight+this.u*this.r*(1-dynamicWeight))*.010,-.09,.09),8,dt);

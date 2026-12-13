@@ -35,7 +35,9 @@ export class SunShadows {
  }});}
  update(){
   const w=this.world,azimuth=Math.atan2(-.56,.77)+w.time*.00055;
-  const elevation=(w.weather==='clear'?.68:w.weather==='dynamic'?.28+(1-w.night)*.28:.34)+Math.sin(w.time*.0012)*.028;
+  // The low sun clears the coastal ridgeline in both the garage and chase view.
+  const daylight=w.uniforms.daylight?.value??(w.weather==='clear'?1:0);
+  const elevation=.166+.514*daylight+.14*w.night+Math.sin(w.time*.0012)*.028;
   w.uniforms.sunDir.value.set(Math.sin(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.cos(azimuth)*Math.cos(elevation));
   this.csm.lightDirection.copy(w.uniforms.sunDir.value).negate();
   for(const light of this.csm.lights){light.color.copy(w.sun.color);light.intensity=w.sun.intensity;}
@@ -45,7 +47,8 @@ export class SunShadows {
    for(const light of this.csm.lights){light.position.copy(w.uniforms.sunDir.value);light.target.position.set(0,0,0);}
    return;
   }
-  const projection=w.camera.fov+':'+w.camera.aspect;if(projection!==this.lastProjection){this.csm.updateFrustums();this.lastProjection=projection;}
+  // The off-axis framing also changes the cascade fit at a fixed FOV.
+  const projection=[w.camera.fov,w.camera.aspect,...w.camera.projectionMatrix.elements.slice(8,10)].join(':');if(projection!==this.lastProjection){this.csm.updateFrustums();this.lastProjection=projection;}
   w.camera.updateMatrixWorld();this.csm.update();
  }
 }

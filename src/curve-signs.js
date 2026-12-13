@@ -39,7 +39,8 @@ export function planCurveSigns(track){
   const length=bend.endS-bend.startS,spacing=clamp(16+1/bend.peakCurvature*.06,18,26),n=Math.max(2,Math.ceil(length/spacing));
   for(let i=0;i<n;i++){
    const s=bend.startS+Math.min(length-2,(i+.35)*length/n),outsideSide=-bend.turn;
-   for(const travel of[1,-1]){const turn=driverTurn(bend.turn,travel);chevrons.push({kind:'chevron',bendIndex,s,travel,turn,icon:turn>0?'chevron-right':'chevron-left',outsideSide,lateral:outsideSide*(barrierAt(track,s)+1.0),barrierOffset:barrierAt(track,s),bottomHeight:1.82,topHeight:2.54});}
+   const hanging=track.inTunnel(s),bottomHeight=hanging?2.72:1.82;
+   for(const travel of[1,-1]){const turn=driverTurn(bend.turn,travel);chevrons.push({kind:'chevron',bendIndex,s,travel,turn,icon:turn>0?'chevron-right':'chevron-left',outsideSide,lateral:outsideSide*(barrierAt(track,s)+1.0),barrierOffset:barrierAt(track,s),hanging,bottomHeight,topHeight:bottomHeight+.72});}
   }
  }
  return{bends,groups,warnings,chevrons};
@@ -77,10 +78,10 @@ export function buildCurveSigns(world){
   if(!back)items.push({...item,kind:cell===CELLS.slow?'advisory':item.kind,position:p.toArray(),faceNormal:normal.toArray(),width,height,bottomY:p.y-height/2,topY:p.y+height/2});
  }
  function post(item,top){const key=item.kind+':'+item.s.toFixed(3)+':'+item.lateral.toFixed(2);if(postKeys.has(key))return;postKeys.add(key);
-  const q=track.sample(item.s),p=track.point(item.s,item.lateral),baseY=q.p.y-.35,height=top+.35;p.y=baseY+height/2;const g=box.clone(),uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,(3+uv.getX(i))/4,uv.getY(i)/2);g.scale(.095,height,.095);g.rotateY(q.heading);g.translate(...p.toArray());addChunk(g,item.s,'post');items.push({kind:'post',s:item.s,lateral:item.lateral,barrierOffset:item.barrierOffset,baseY,topY:baseY+height,position:p.toArray()});
+  const q=track.sample(item.s),p=track.point(item.s,item.lateral),baseY=q.p.y+(item.hanging?item.topHeight-.08:-.35),height=top+q.p.y-baseY;p.y=baseY+height/2;const g=box.clone(),uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,(3+uv.getX(i))/4,uv.getY(i)/2);g.scale(.095,height,.095);g.rotateY(q.heading);g.translate(...p.toArray());addChunk(g,item.s,'post');items.push({kind:'post',s:item.s,lateral:item.lateral,barrierOffset:item.barrierOffset,baseY,topY:baseY+height,position:p.toArray()});
  }
  for(const item of plan.warnings){face(item,CELLS[item.icon],1.64,1.49,2.795,{triangle:true});face(item,CELLS.back,1.64,1.49,2.795,{triangle:true,back:true});face(item,CELLS.slow,1.48,.34,1.93);face(item,CELLS.back,1.48,.34,1.93,{back:true});post(item,3.24);}
- for(const item of plan.chevrons){face(item,CELLS[item.icon],1.12,.72,2.18);post(item,2.33);}
+ for(const item of plan.chevrons){face(item,CELLS[item.icon],1.12,.72,item.bottomHeight+.36);post(item,item.hanging?4.65:2.33);}
  box.dispose();
  for(const[key,batch]of chunks){const geometry=mergeGeometries(batch.geometries);batch.geometries.forEach(g=>g.dispose());geometry.computeBoundingBox();geometry.computeBoundingSphere();const mesh=new THREE.Mesh(geometry,boardMaterial);mesh.name='Curve guidance '+key;mesh.castShadow=false;mesh.receiveShadow=false;mesh.userData.curveSigns=true;world.scene.add(mesh);meshes.push(mesh);stats.triangles+=(geometry.index?.count??geometry.attributes.position.count)/3;stats.batches++;}
  return{stats,items,plan,meshes,dispose(){for(const mesh of meshes){world.scene.remove(mesh);mesh.geometry.dispose();}boardMaterial.dispose();texture?.dispose();}};

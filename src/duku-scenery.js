@@ -25,6 +25,16 @@ export function buildDukuScenery(world){
  }
  function grid(name,cols,rows,point,color,metadata={},tileCols=cols,tileRows=rows,material=mountainMaterial){
   const pp=[],idx=[];for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++)pp.push(...point(i/cols,j/rows));
+  // Erode isolated low knobs before computing shared normals, never raising
+  // geometry into the driving corridor. Keep summit edges and skirts intact.
+  if(metadata.kind==='landform'){
+   const source=pp.slice(),stride=(cols+1)*3;
+   for(let j=1;j<rows;j++)for(let i=1;i<cols;i++){
+    const k=j*stride+i*3+1,h=source[k];
+    const mean=(source[k-3]+source[k+3]+source[k-stride]+source[k+stride])*.25;
+    pp[k]=h-Math.min(12,Math.max(0,h-mean))*.63*(1-smooth(250,340,h));
+   }
+  }
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const a=j*(cols+1)+i,b=a+cols+1;idx.push(a,b,a+1,a+1,b,b+1);}
   const source=new THREE.BufferGeometry();source.setAttribute('position',new THREE.Float32BufferAttribute(pp,3));source.setIndex(idx);source.computeVertexNormals();
   const p=source.attributes.position,n=source.attributes.normal,cc=[],dd=[];for(let i=0;i<p.count;i++){const c=color(p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i));cc.push(...c.slice(0,3));dd.push(c[4]??0,c[3]??0,c[5]??1);if(c[3]>.6)stats.snowVertices++;}
@@ -35,7 +45,11 @@ export function buildDukuScenery(world){
   }source.dispose();
  }
  const [minX,minZ,maxX,maxZ]=landforms.bounds;
- grid('Duku northern Tianshan bedrock',140,95,(u,v)=>{const x=mix(minX,maxX,u),z=mix(minZ,maxZ,v);return[x,landforms.heightAt(x,z,world.chinaTerrain?.surfaceHeight(x,z)??world.groundHeight(x,z)),z];},landforms.colorAt,{kind:'landform',bounds:landforms.bounds},35,24);
+ // Concentrate samples around the four switchbacks, retaining the 4 x 4 tiles.
+ grid('Duku northern Tianshan bedrock',140,100,(u,v)=>{
+  const x=mix(minX,maxX,u),z=mix(minZ,maxZ,v-.078*Math.sin(Math.PI*v));
+  return[x,landforms.heightAt(x,z,world.chinaTerrain?.surfaceHeight(x,z)??world.groundHeight(x,z)),z];
+ },landforms.colorAt,{kind:'landform',bounds:landforms.bounds},35,25);
  // Open avalanche gallery: the mountain side is solid, the valley side is
  // visibly open between piers. Sloped roof discharges snow past the open side.
  const gallery=features.gallery,wallSide=-1,openSide=1;

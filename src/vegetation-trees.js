@@ -57,12 +57,12 @@ export function coniferGeometry(detailed=false){
   // Each bough has several overlapping, differently tilted twig sprays.
   const sprays=detailed?13:8;
   for(let j=0;j<sprays;j++){
-   const t=.20+random(seed+j*47+90)*.78;
+   const t=.06+random(seed+j*47+90)*.89;
    const side=j%2?1:-1,spread=angle+side*(.25+random(seed+j)*.72);
    const p=root.clone().addScaledVector(direction,t);
-   const length=(.055+reach*.45)*(1-t*.22);
-   const d=v(Math.cos(spread)*length,-.01+random(seed+j+7)*.03,Math.sin(spread)*length);
-   b.card(p,d,length*.50,(random(seed+j+2)-.5)*1.9,.65+y*.28+random(seed+j+11)*.16);
+   const length=(.066+reach*.59)*(1-t*.33);
+   const d=v(Math.cos(spread)*length,-.042+random(seed+j+7)*.087,Math.sin(spread)*length);
+   b.card(p,d,length*.78,(random(seed+j+2)-.5)*1.9,.65+y*.28+random(seed+j+11)*.16);
   }
  }
  // A narrow leader avoids a blunt or cut-off tip.
@@ -78,10 +78,10 @@ export function broadleafCanopyGeometry(detailed=false){
   for(let i=0;i<count;i++){
    const seed=cluster*131+i*17,theta=i*2.399+cluster,ny=1-2*random(seed+21),radial=Math.sqrt(1-ny*ny);
    const direction=v(Math.cos(theta)*radial,ny*.8,Math.sin(theta)*radial).normalize();
-   const p=v(x,y,z).addScaledVector(direction,r*(.30+random(seed)*.65));
+   const p=v(x,y,z).addScaledVector(direction,r*(.17+random(seed)*.55));
    const tilt=v(Math.cos(theta+.7),-.1+random(seed+3)*.8,Math.sin(theta+.7)).normalize();
-   const length=.085+random(seed+5)*.062;
-   b.card(p,tilt.multiplyScalar(length),length*(.47+random(seed+8)*.08),random(seed+1)*TAU,.72+random(seed+6)*.26);
+   const length=.102+random(seed+5)*.085;
+   b.card(p,tilt.multiplyScalar(length),length*(.62+random(seed+8)*.12),random(seed+1)*TAU,.72+random(seed+6)*.26);
   }
  });
  return b.finish();
@@ -92,7 +92,7 @@ function fallbackLeaf(){const width=64,data=new Uint8Array(width*width*4);for(le
 let fallback;
 export function canopyMaterial(world,species){
  const assets=environmentAssets.vegetation?.[species];
- const mat=new THREE.MeshLambertMaterial({map:assets?.diffuse||(fallback??=fallbackLeaf()),color:'#ffffff',normalMap:assets?.normal||null,normalScale:new THREE.Vector2(.18,.18),vertexColors:true,side:THREE.DoubleSide,alphaTest:.19,alphaToCoverage:true});
+ const mat=new THREE.MeshLambertMaterial({map:assets?.diffuse||(fallback??=fallbackLeaf()),color:'#ffffff',normalMap:assets?.normal||null,normalScale:new THREE.Vector2(.18,.18),vertexColors:true,side:THREE.DoubleSide,alphaTest:.14,alphaToCoverage:true});
  const wind=shader=>{
   shader.uniforms.treeTime=world.uniforms.time;
   shader.vertexShader='uniform float treeTime;\n'+shader.vertexShader;

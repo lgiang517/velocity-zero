@@ -2,6 +2,10 @@ import * as THREE from 'three';
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 const mix=(a,b,t)=>a+(b-a)*t;
+function ridgeJoin(a,b,radius){
+ const overlap=Math.max(0,radius-Math.abs(a-b));
+ return Math.max(a,b)+overlap*overlap/(4*radius);
+}
 const hash=(x,z)=>{const v=Math.sin(x*127.1+z*311.7)*43758.5453;return v-Math.floor(v);};
 function noise(x,z){const ix=Math.floor(x),iz=Math.floor(z),a=smooth(0,1,x-ix),b=smooth(0,1,z-iz);return mix(mix(hash(ix,iz),hash(ix+1,iz),a),mix(hash(ix,iz+1),hash(ix+1,iz+1),a),b);}
 function routeIndex(track){
@@ -11,14 +15,30 @@ function routeIndex(track){
  }
  return(x,z,withEnvelope=false)=>{
   const cx=Math.floor(x/size),cz=Math.floor(z/size),seen=new Set(),bankSlope=1.03+noise((x+z*.12)/81,z/115)*.42;let best=null,distance=Infinity,envelope=Infinity;
-  const inspect=q=>{if(seen.has(q))return;seen.add(q);const dx=q.b.p.x-q.a.p.x,dz=q.b.p.z-q.a.p.z,t=clamp(((x-q.a.p.x)*dx+(z-q.a.p.z)*dz)/(dx*dx+dz*dz)),px=mix(q.a.p.x,q.b.p.x,t),pz=mix(q.a.p.z,q.b.p.z,t),d=Math.hypot(x-px,z-pz),y=mix(q.a.p.y,q.b.p.y,t);if(d<distance){distance=d;best={distance:d,s:mix(q.s,q.end,t),x:px,y,z:pz};}if(withEnvelope)envelope=Math.min(envelope,y-2+Math.max(0,d-18)*bankSlope);};
+  let weight=0,bankY=0,north=0;
+  const inspect=q=>{
+   if(seen.has(q))return;seen.add(q);
+   const dx=q.b.p.x-q.a.p.x,dz=q.b.p.z-q.a.p.z,t=clamp(((x-q.a.p.x)*dx+(z-q.a.p.z)*dz)/(dx*dx+dz*dz));
+   const px=mix(q.a.p.x,q.b.p.x,t),pz=mix(q.a.p.z,q.b.p.z,t),d=Math.hypot(x-px,z-pz),y=mix(q.a.p.y,q.b.p.y,t);
+   if(d<distance){distance=d;best={distance:d,s:mix(q.s,q.end,t),x:px,y,z:pz};}
+   if(!withEnvelope)return;
+   envelope=Math.min(envelope,y-2+Math.max(0,d-18)*bankSlope);
+   // Neighbouring hairpins share a hillside. Blend their elevations and aspects
+   // while keeping the lowest clearance envelope independent of these weights.
+   if(d<160){
+    const w=(1-smooth(80,160,d))/(1+(d/48)**4);
+    weight+=w;bankY+=y*w;north+=smooth(-15,54,z-pz)*w;
+   }
+  };
   for(let r=0;r<=10;r++){
    for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){if(r&&Math.abs(dx)!==r&&Math.abs(dz)!==r)continue;for(const q of cells.get((cx+dx)+':'+(cz+dz))||[])inspect(q);}
    const outside=Math.min(x-(cx-r)*size,(cx+r+1)*size-x,z-(cz-r)*size,(cz+r+1)*size-z);
-   if(distance<=outside&&(!withEnvelope||minimumRoadY-2+Math.max(0,outside-18)*bankSlope>=envelope))break;
+   if(distance<=outside&&(!withEnvelope||(outside>=160&&minimumRoadY-2+Math.max(0,outside-18)*bankSlope>=envelope)))break;
    if(r===10)for(const q of segments)inspect(q);
   }
-  best.envelope=envelope;return best;
+  best.envelope=envelope;
+  if(withEnvelope){best.bankY=weight?bankY/weight:best.y;best.north=weight?north/weight:0;}
+  return best;
  };
 }
 function edgeHeight(x,z,a,b,width){
@@ -27,7 +47,9 @@ function edgeHeight(x,z,a,b,width){
  const px=mix(a[0],b[0],t)-dz/length*bend,pz=mix(a[2],b[2],t)+dx/length*bend;
  const across=Math.hypot(x-px,z-pz),signed=((x-px)*-dz+(z-pz)*dx)/length;
  const height=mix(a[1],b[1],t)+Math.sin(t*Math.PI)*15;
- const sideWidth=width*(signed>0?.79:1.12);
+ // Continue the asymmetric shoulder around each ridge endpoint, where the
+ // nearest point is clamped and crossing the axis no longer means zero width.
+ const sideWidth=width*mix(1.12,.79,smooth(-.55,.55,signed/Math.max(1,across)));
  // Rounded glacial shoulders end in exposed arêtes; nested, directionally
  // coherent channels cut across slopes instead of uniform surface noise.
  const shoulder=sideWidth*(across*.59+Math.pow(across/110,1.44)*39);
@@ -63,14 +85,22 @@ export function createDukuLandforms(track){
   if(x<bounds[0]-1e-5||x>bounds[2]+1e-5||z<bounds[1]-1e-5||z>bounds[3]+1e-5)return baseHeight;
   const edge=Math.min(x-bounds[0],bounds[2]-x,z-bounds[1],bounds[3]-z),fade=smooth(0,85,edge),skirtDepth=1.5+4.5*(1-smooth(0,28,edge));
   const q=nearestRoad(x,z,true);if(q.distance<=18)return baseHeight-skirtDepth;
-  let rock=-Infinity;for(const ridge of ridges)rock=Math.max(rock,edgeHeight(x,z,ridge.a,ridge.b,ridge.width));
-  const north=smooth(-12,44,z-q.z),nearShelf=q.y-2+105*(1-Math.exp(-Math.max(0,q.distance-18)/105))*north;
-  const uphill=rock>baseHeight+2?rock:baseHeight;
+  let rock=-Infinity;for(const ridge of ridges)rock=ridgeJoin(rock,edgeHeight(x,z,ridge.a,ridge.b,ridge.width),15);
+  const rise=90*(1-Math.exp(-(q.distance-18)/90));
+  const folds=noise((x-z*.45)/67,z/62)-.5;
+  const ribs=noise((x+z*.31)/31,z/51)-.5;
+  const shelf=q.bankY-2+rise*(q.north*.82+.08+folds*.42+ribs*.17);
+  const nearShelf=mix(shelf,baseHeight,smooth(86,157,q.distance));
   // The nearest road caps height beside EVERY switchback. A remote summit
   // cannot make the lower shelf disappear inside the opposite mountain face.
   const rill=Math.pow(1-Math.abs(noise((x-z*.25)/34,z/120)*2-1),4)*Math.min(19,Math.max(0,q.distance-18)*.24);
-  const desired=Math.max(baseHeight,Math.min(Math.max(uphill,nearShelf),q.envelope)-rill);
-  return mix(baseHeight-skirtDepth,desired,fade*smooth(18,45,q.distance));
+  const summit=ridgeJoin(rock,nearShelf,28);
+  const desired=Math.max(baseHeight,-ridgeJoin(-summit,-q.envelope,14)-rill);
+  // The coarse valley may sit 80 m below the shelf. Join its buried foot to
+  // the road bed first, then ease into the hillside without a triangular lip.
+  const foot=Math.max(baseHeight-skirtDepth,Math.min(q.bankY-5,q.envelope-2));
+  const bank=mix(foot,desired,smooth(18,55,q.distance));
+  return mix(baseHeight-skirtDepth,bank,fade*smooth(18,28,q.distance));
  }
  function colorAt(x,y,z,nx,ny,nz){
   const slope=1-clamp(ny),highAltitude=smooth(highY+60,highY+165,y),gully=noise((x-z*.30)/74,z/170),n=noise(x/180,z/155);

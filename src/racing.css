@@ -1,0 +1,218 @@
+/* The horizon stays clear. Match all badges to the orange route paint. */
+#menu{background:linear-gradient(90deg,#08131bd9 0%,#09152277 24%,transparent 55%)}
+.vignette{background:linear-gradient(0deg,#071622f5,transparent 27%,transparent 82%,#0d20285c)}
+#menu:has(.side-panel:not(.hidden)){background:linear-gradient(90deg,#07141afa,#07141aa6 42%,transparent 74%)}
+.side-panel{overflow-y:auto;scrollbar-width:thin;padding-right:8px}
+#quick-pass{display:flex;align-items:center;gap:16px;padding:0 20px;text-align:left;color:#fff9e9;border:1px solid #e7f0e34d;background:#101d25bf;height:60px}
+#quick-pass svg{width:31px;color:#ff9758}
+#quick-pass b{font-size:18px;margin-left:auto}
+#quick-pass strong,#quick-pass small{display:block;letter-spacing:.08em}
+#quick-pass small{font-size:9px;margin-bottom:3px;color:#ffbc8d;font-weight:600}
+#quick-pass strong{font-size:14px;white-space:nowrap}
+#quick-pass:hover{border-color:#ffa06b;background:#342722cc}
+#quick-pass[hidden],#pace[hidden],#next-turn[hidden],#streak[hidden]{display:none}
+#quick-pass:disabled{opacity:.5}
+.topbar,.world-label,.vehicle-caption{text-shadow:0 1px 7px #061a28af}
+#routes-panel .mode-option[data-mode="duku"] b{color:#ff9758}
+#menu .nav-item.active{color:white}
+#menu .nav-item.active:after{height:4px}
+#start{white-space:nowrap;background:#ff7134;color:#141b1d}
+#start:hover{background:#ff965d}
+#controls p{color:#d7dfda}
+@media(pointer:fine) and (min-width:701px){
+ .drive-bottom{gap:14px;right:auto}
+ .drive-hint,.edition,.coordinates{display:none}
+ .vehicle-caption{right:0;bottom:30px;text-align:right;min-width:0}
+ .vehicle-caption h2{margin:6px 0;letter-spacing:.025em;font-size:clamp(20px,2.1vw,34px)}
+ .vehicle-caption p{font-size:10px}
+ .vehicle-caption .text-button{display:flex;width:auto;margin:0 0 0 auto;padding:9px 0 0;gap:12px;border:0;color:#ffd1aa;font-size:12px}
+ .vehicle-caption .micro{font-size:10px}
+ .hero-copy p{color:#fff3e2;font-size:16px}
+ .hero-copy .eyebrow{font-size:12px}
+ .hero-copy h1 em{color:#ff8b4f}
+ html[lang="zh-CN"] .hero-copy h1{font-size:clamp(56px,min(6.3vw,10vh),114px);line-height:1.1;font-weight:900;letter-spacing:-.055em}
+ .world-label>div{font-size:12px}
+ .world-label .sun-icon{font-size:26px}
+ .route-card{min-width:0;width:clamp(340px,31vw,470px);padding:14px 18px;gap:16px;background:#0d1c23bb}
+ .route-info{gap:6px}.route-art{flex:1;min-width:24px;max-width:96px;margin:0}
+ .route-info .micro,.tag,.route-meta{font-size:10px;letter-spacing:.05em}
+ .route-info strong{font-size:clamp(16px,1.4vw,22px)}
+ html[lang="en"] .route-art{display:none}
+ .route-number{font-family:Impact,sans-serif;font-size:33px;letter-spacing:.02em}
+ .drive-bottom>.primary-button{min-width:0;width:clamp(172px,16vw,250px);gap:8px;font-size:15px}
+ #quick-pass{width:clamp(190px,16vw,250px)}
+ .drive-bottom>.primary-button,#quick-pass,.route-card{height:84px}
+ .primary-button small{display:none}
+ .primary-button>span{order:1}
+ .hero-copy h1{font-size:min(8vw,13.6vh)}
+ .topbar .nav-item{font-size:14px}
+ .side-panel .mode-option small{font-size:12px;color:#d6e1dc}
+ .side-panel .mode-option strong{font-size:14px}
+ .menu-footer,.menu-footer button{font-size:10px}
+ .menu-footer>span:nth-child(2){font-size:9px}
+}
+@media(pointer:fine) and (min-width:701px) and (max-width:1220px){
+ .vehicle-caption{bottom:auto;top:4%}.vehicle-caption .micro,.world-label,.primary-button small{display:none}
+ .vehicle-caption h2{font-size:22px}
+ .route-card{width:auto;padding:10px 14px}.route-number,.route-art{display:none}
+ .drive-bottom{gap:10px}.drive-bottom>.primary-button,#quick-pass,.route-card{height:72px}
+ .drive-bottom>.primary-button,#quick-pass{width:170px;padding:0 12px;gap:10px}
+ .hero-copy .eyebrow{font-size:10px}.hero-copy p{font-size:13px}
+}
+@media(pointer:fine) and (min-width:701px) and (max-height:660px){
+ .topbar{height:64px}.menu-panel{top:67px}.hero-copy{top:4%}
+ .menu-footer,.hero-copy p{display:none}
+ .drive-bottom,.vehicle-caption{bottom:12px}
+ .menu-panel{bottom:10px}
+ .drive-bottom>.primary-button,#quick-pass,.route-card{height:68px}
+}
+@media(pointer:coarse),(max-width:700px){
+ #menu{background:linear-gradient(0deg,#071422eb,transparent 60%,#08162689)}
+ #menu:has(.side-panel:not(.hidden)){background:#09171edb}
+ .hero-copy p,.hero-copy .mobile-drive-tip,.vehicle-caption .micro{display:none}
+ .hero-copy h1 em{color:#ff9857}
+ .vehicle-caption{display:grid;grid-template-columns:1fr auto;gap:2px 14px;text-align:left;justify-self:stretch;margin:0}
+ .vehicle-caption h2{margin:0;align-self:end;font-size:21px;line-height:1.08}
+ .vehicle-caption .text-button{grid-column:2;grid-row:1/span 2;align-self:center}
+ .vehicle-caption p{grid-column:1}
+ .drive-bottom{grid-template-columns:1fr 1fr;gap:9px}
+ .route-card{grid-column:1/-1;height:72px}
+ .drive-bottom>.primary-button,#quick-pass{height:54px;padding:0 13px;gap:7px}
+ #quick-pass svg{width:22px}#quick-pass small{font-size:8px}#quick-pass strong{font-size:12px}#quick-pass b{display:none}
+ .drive-bottom:has(#quick-pass[hidden]) #start{grid-column:1/-1}
+ .route-art{flex-shrink:1}.route-info strong{font-size:16px}
+}
+@media(orientation:landscape) and (pointer:coarse){
+ #drive-panel{grid-template-columns:1fr minmax(238px,39%);gap:4px 12px}
+ .vehicle-caption{display:block;margin:0}
+ .vehicle-caption .text-button{padding:0;margin:0}
+ .vehicle-caption p,.hero-copy .eyebrow{display:none}
+ .drive-bottom{grid-template-columns:1fr;gap:6px}
+ #quick-pass,.drive-bottom>.primary-button{height:44px}
+ #quick-pass small{display:none}
+ .route-card{min-height:55px;padding:6px 9px}.route-info{gap:4px}
+ .route-meta{font-size:8px}.route-info strong{font-size:14px}
+}
+/* Pace notes share a fixed position with the race status in both views. */
+body.racing .vignette{background:linear-gradient(0deg,#041222c9,transparent 29%,transparent 77%,#071320a8)}
+.hud-top,.hud-bottom,#countdown,#streak,#drift-score{text-shadow:0 2px 5px #09141bc9}
+.hud-top .race-stats label,.telemetry{color:#e0eaed}
+.progress-line{background:#dbe9e459}.progress-line #progress-fill{background:#ff874a;box-shadow:0 0 10px #ff763a80}
+#pace,#streak,#reward,body.driver-view #reward{position:absolute;left:50%;right:auto;transform:translateX(-50%);white-space:nowrap;line-height:1.1}
+#pace{--signal:#90f5db;top:calc(25px + var(--safe-top));display:flex;align-items:center;gap:14px;padding:9px 20px 10px;color:#fff;background:#081721dc;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);border-bottom:3px solid var(--signal)}
+#pace.braking{--signal:#ff8248;background:#32160feb}
+#pace svg{width:40px;color:var(--signal)}
+#pace.left svg{transform:scaleX(-1)}
+#pace small{display:block;color:var(--signal);font-size:11px;letter-spacing:.09em;font-weight:700;margin-bottom:4px}
+#pace .turn-info{min-width:60px}
+#pace b{font-size:21px;font-weight:750;line-height:1}
+#pace .target{border-left:1px solid #9eb5b771;padding-left:14px}
+#pace i{font-size:9px;font-weight:600;font-style:normal}
+#next-turn{font-size:14px;font-weight:700;color:#ffddac}
+#streak{top:calc(120px + var(--safe-top));font-size:13px;color:#92ffdd;font-weight:800;letter-spacing:1px;background:#071e21b3;padding:5px 14px;transform:translateX(0);left:3.4%}
+#reward,body.driver-view #reward{top:calc(122px + var(--safe-top));font-size:15px;color:#fff4d7;background:#091722c9;letter-spacing:.09em;font-weight:700;padding:8px 16px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);opacity:0}
+#reward:empty{display:none}
+.map-block canvas{mask-image:radial-gradient(ellipse closest-side,#000 77%,transparent);margin:0}
+.nitro-track{height:6px}.nitro-track #nitro-fill{background:#93f8df}
+.boosting .nitro-track #nitro-fill{background:#ecfffc;box-shadow:0 0 11px 2px #50ffc9}
+.boosting .speed-readout strong{color:#b9fff2;text-shadow:0 0 19px #28edd591}
+#hud::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .26s;background:linear-gradient(90deg,#62fff730,transparent 12% 88%,#62fff730)}
+#hud.boosting::before{opacity:1}
+#results{overflow-y:auto;padding:24px 0}#results .dialog{margin:auto}
+#results .result-row{align-items:center;padding:12px 0;gap:10px}
+@media(pointer:fine) and (min-width:930px){
+ .hud-top .race-stats label,.race-name small,.telemetry,.nitro-label,.hud-help,.map-block>div{font-size:11px}
+ .race-name>div>span{font-size:15px}.race-stats>div>span{font-size:33px;font-weight:650}
+ .map-block canvas{width:214px;height:175px;margin-left:-15px}
+ .speed-readout strong{font-style:italic}.speed-readout small{font-size:10px}
+}
+@media(max-width:929px),(pointer:coarse){
+ #pace{top:calc(74px + var(--safe-top));gap:8px;padding:6px 13px 7px;border-width:2px}
+ #pace svg{width:30px}#pace .target{padding-left:8px}#pace b{font-size:16px}
+ #pace .turn-info{min-width:45px}#pace small{font-size:9px;margin-bottom:2px}
+ #next-turn{font-size:10px}
+ #reward,body.driver-view #reward{top:calc(134px + var(--safe-top));font-size:11px;padding:6px 11px}
+ #streak{top:calc(78px + var(--safe-top));padding:4px 6px;font-size:10px}
+ #results .result-row{padding:9px 0}#results .result-row strong{font-size:16px}
+}
+@media(max-width:700px) and (orientation:portrait){
+ #pace{top:calc(78px + var(--safe-top));left:12px;transform:none}
+ #next-turn{font-size:10px}
+ #streak{top:calc(139px + var(--safe-top));left:12px}
+ #reward,body.driver-view #reward{top:calc(179px + var(--safe-top))}
+ .race-name .brand-mark{display:none}.race-name small{font-size:8px}
+ .race-stats{gap:8px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #pace{top:calc(5px + var(--safe-top));gap:7px;padding:4px 14px 5px}
+ #pace b{font-size:15px}#pace svg{width:26px}#pace i,#next-turn{display:none}
+ #reward,body.driver-view #reward{top:calc(63px + var(--safe-top))}
+ #streak{display:none}.race-name .brand-mark{display:none}
+}
+@media(max-width:670px) and (orientation:landscape){
+ #pace{left:36%;transform:translateX(-32%)}.race-stats{gap:8px}
+}
+@media(max-height:340px) and (orientation:landscape){
+ #reward,body.driver-view #reward{top:auto;bottom:calc(85px + var(--safe-bottom))}
+}
+@media(prefers-reduced-motion:reduce){#hud::before{display:none}}
+@media(orientation:landscape) and (pointer:coarse) and (max-height:540px){
+ .speedometer,body.driver-view .speedometer{bottom:calc(6px + var(--safe-bottom));width:136px}
+ .speed-readout strong,body.driver-view .speed-readout strong{font-size:44px}
+ .telemetry{display:none}
+}
+@media(max-width:370px) and (orientation:portrait){
+ #next-turn{display:none}
+ #pace{padding:6px 11px}
+ .route-meta{letter-spacing:0}
+ #start{font-size:13px}
+}
+@media(max-height:360px) and (orientation:landscape){
+ .rpm-bars,body.driver-view .rpm-bars{display:none}
+ .speed-readout strong,body.driver-view .speed-readout strong{font-size:37px}
+}
+
+@media(orientation:portrait) and (max-height:680px){
+ #drive-panel{grid-template-rows:auto minmax(68px,1fr) auto;gap:4px}
+ .hero-copy{padding-top:0}.hero-copy .eyebrow,.vehicle-caption p,.vehicle-caption .text-button span{display:none}
+ .hero-copy h1,html[lang="zh-CN"] .hero-copy h1{font-size:31px;margin:0}
+ .hero-copy h1 br{display:none}.hero-copy h1 em{margin-left:.22em}
+ .vehicle-caption h2{align-self:center;font-size:17px}.vehicle-caption .text-button{font-size:10px}
+ .vehicle-caption{gap:6px;grid-template-columns:minmax(0,1fr) auto}
+ .speedometer,body.driver-view .speedometer{bottom:calc(143px + var(--safe-bottom));width:128px}
+ .speed-readout strong,body.driver-view .speed-readout strong{font-size:44px}
+ .rpm-bars,.telemetry{display:none}
+ .map-block{bottom:calc(145px + var(--safe-bottom))}
+ #reward,body.driver-view #reward{top:calc(155px + var(--safe-top));font-size:10px}
+}
+@media(orientation:landscape) and (max-height:340px) and (pointer:coarse){
+ #touch-tools{grid-template-columns:repeat(2,44px);right:max(12px,var(--safe-right));left:auto;transform:none;top:calc(60px + var(--safe-top));gap:3px}
+ #touch-tools button{font-size:10px}
+ .race-name{max-width:24vw}
+}
+
+#sectors i{position:absolute;top:50%;width:9px;height:9px;transform:translate(-50%,-50%) rotate(45deg);background:#16212a;border:2px solid #fff2cf}
+#sectors .clean{background:#75fbcd;border-color:#143431}
+#sectors .missed{background:#ff603e;border-color:#4b1812}
+
+@media(max-width:430px){
+ html[lang="en"] #start{justify-content:center;padding:0 6px;letter-spacing:.04em;font-size:13px}
+ html[lang="en"] #start span,html[lang="en"] .route-art{display:none}
+ html[lang="en"] .route-info strong{font-size:14px;letter-spacing:.02em;white-space:normal}
+ html[lang="en"] .vehicle-caption .text-button{font-size:10px;gap:5px;white-space:nowrap}
+ html[lang="en"] .vehicle-caption h2{font-size:17px}
+}
+
+/* Some local fallback fonts ignore tabular-nums. Keep both readings on
+   a fixed character grid so milliseconds cannot move the adjacent rank. */
+#race-time,#place{
+ display:inline-block;
+ white-space:nowrap;
+ font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+ font-variant-numeric:tabular-nums;
+ font-kerning:none;
+ font-variant-ligatures:none;
+ letter-spacing:-.04em;
+}
+#race-time{min-width:calc(9ch - .32em)}
+#place small{letter-spacing:0}
